@@ -105,7 +105,7 @@ def test_collector_maps_8_departments_subagents_and_filters(tmp_path) -> None:
 
     assert snap["connection"]["connected"] is True
     assert snap["pluginVersion"] == PLUGIN_VERSION
-    assert PLUGIN_VERSION == "2.4.1"
+    assert PLUGIN_VERSION == "2.5.0"
     # 8 canonical + 1 external workspace conversation
     assert snap["kpis"]["totalDepartments"] == 9
     assert snap["kpis"]["runningDepartments"] == 1
@@ -233,7 +233,7 @@ def test_collector_local_sqlite_with_tokens_and_step_count(tmp_path) -> None:
     )
     assert snap["connection"]["connected"] is True
     assert snap["pluginVersion"] == PLUGIN_VERSION
-    assert PLUGIN_VERSION == "2.4.1"
+    assert PLUGIN_VERSION == "2.5.0"
     assert snap["connection"]["source"] == "local_sqlite"
     assert snap["kpis"]["totalDepartments"] == 8
     assert snap["kpis"]["totalInputTokens"] == 5000
@@ -275,7 +275,7 @@ def test_mcp_app_metadata_and_entrypoints() -> None:
 def test_tools_return_structured_content_and_json_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_snap = {
         "generatedAt": "2026-12-18T00:00:00+00:00",
-        "pluginVersion": "2.4.1",
+        "pluginVersion": "2.5.0",
         "projectId": "proj-1",
         "connection": {"connected": True, "source": "local_sqlite", "lsAddress": "local:db", "error": None},
         "kpis": {
@@ -573,12 +573,14 @@ def test_subagent_summary_usage_and_top12_telemetry_cap(tmp_path, monkeypatch: p
     by_key = {d["key"]: d for d in snap["departments"]}
     orch = by_key["orchestrator"]
     assert orch["totalSubagents"] == 15
-    assert len(orch["subagents"]) == 12
+    # v2.5.0 returns up to 36 historical subagents (for collapsible UI history) while capping transcript usage reads to top 12
+    assert len(orch["subagents"]) == 15
     assert orch["subagents"][0]["id"] == "sub-worker-14"
-    assert orch["subagents"][-1]["id"] == "sub-worker-03"
+    assert orch["subagents"][-1]["id"] == "sub-worker-00"
 
-    # Top subagent has real usage + truncated 240-char summary + real transcriptPath
+    # Top subagent has real usage + model + truncated 240-char summary + real transcriptPath
     first = orch["subagents"][0]
+    assert first["model"] == "gemini-4-neon-high"
     assert len(first["summary"]) == 240
     assert first["summary"].startswith("Task summary #14")
     assert first["transcriptPath"] == str(
@@ -827,6 +829,64 @@ def test_discovered_conversations_metadata_and_transcript_paths(tmp_path) -> Non
     assert ext_dept["zone"] == "Workspace Lab"
     assert ext_dept["role"] == "Active conversation in side_project"
     assert ext_dept["transcriptPath"] is None
+
+
+def test_model_inheritance_and_unlimited_active_subagents(tmp_path) -> None:
+    """Active/current-batch subagents are never truncated and inherit parent model when absent."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    top = [
+        {
+            "id": "dept-orch-v25",
+            "annotations": {"title": "Orchestrator"},
+            "metadata": {"projectId": "proj-1"},
+            "state": {"runState": "RUN_STATE_RUNNING", "updateTime": now_iso, "summary": "Swarm"},
+        }
+    ]
+    # Parent has claude-opus-4-6 in transcript
+    p_log = tmp_path / "dept-orch-v25" / ".system_generated" / "logs"
+    p_log.mkdir(parents=True)
+    (p_log / "transcript.jsonl").write_text(
+        json.dumps({"step_index": 1, "model": "claude-opus-4-6", "input_tokens": 100, "output_tokens": 20}) + "\n",
+        encoding="utf-8",
+    )
+
+    # 15 active subagents: #0 has gpt-5.3-codex, #1 has gemini-4-carbon-high, #2..#14 have no transcript (inherit parent!)
+    subs = []
+    for i in range(15):
+        sid = f"sub-act-{i:02d}"
+        subs.append(
+            {
+                "id": sid,
+                "annotations": {"title": f"worker-{i:02d}"},
+                "state": {"runState": "RUN_STATE_RUNNING", "updateTime": now_iso},
+            }
+        )
+    for sid, mod in (("sub-act-00", "gpt-5.3-codex"), ("sub-act-01", "gemini-4-carbon-high")):
+        s_log = tmp_path / sid / ".system_generated" / "logs"
+        s_log.mkdir(parents=True)
+        (s_log / "transcript.jsonl").write_text(
+            json.dumps({"step_index": 1, "model": mod, "input_tokens": 50, "output_tokens": 10}) + "\n",
+            encoding="utf-8",
+        )
+
+    with httpx.Client(transport=_mock_transport(top, {"dept-orch-v25": subs})) as client:
+        snap = collect_office_snapshot(
+            project_id="proj-1",
+            ls_address="localhost:9999",
+            csrf_token="tok",
+            http_client=client,
+            brain_dir=tmp_path,
+        )
+
+    orch = {d["key"]: d for d in snap["departments"]}["orchestrator"]
+    assert orch["model"] == "claude-opus-4-6"
+    assert len(orch["subagents"]) == 15  # NEVER truncated!
+    assert all(s["isCurrentBatch"] is True for s in orch["subagents"])
+    by_sid = {s["id"]: s for s in orch["subagents"]}
+    assert by_sid["sub-act-00"]["model"] == "gpt-5.3-codex"
+    assert by_sid["sub-act-01"]["model"] == "gemini-4-carbon-high"
+    assert by_sid["sub-act-02"]["model"] == "claude-opus-4-6"  # inherited from parent!
+
 
 
 

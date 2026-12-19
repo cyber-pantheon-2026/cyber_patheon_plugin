@@ -197,7 +197,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .summary-line b { color: var(--po-text); font-weight: 700; }
 
 /* Room grid */
-.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); align-items: start; }
 .empty-grid {
   padding: 28px 16px;
   text-align: center;
@@ -219,13 +219,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .state-tag.CANCELLING { background: var(--po-thinking); }
 .state-tag.OFFLINE { background: var(--po-offline); color: #fff; }
 
-/* Pixel Stage (224x144 integer-scaled) */
+/* Pixel Stage (224 x dynamic --stage-h integer-scaled) */
 .stage-btn { all: unset; display: block; cursor: pointer; position: relative; }
 .stage-btn:focus-visible { outline: 2px solid var(--po-focus); outline-offset: 3px; }
 .stage-wrap {
   position: relative;
   width: 100%;
-  height: calc(144px * var(--s, 2));
+  height: calc(var(--stage-h, 144px) * var(--s, 2));
   overflow: hidden;
   box-shadow: 0 0 0 2px var(--po-outline);
   background: repeating-conic-gradient(rgb(255 255 255 / .03) 0 25%, transparent 0 50%) 0 0 / 4px 4px, var(--letterbox, #0d0a12);
@@ -235,11 +235,69 @@ button { font: inherit; color: inherit; cursor: pointer; }
   left: 50%;
   top: 0;
   width: 224px;
-  height: 144px;
+  height: var(--stage-h, 144px);
   transform-origin: top center;
   transform: translateX(-50%) scale(var(--s, 2));
   image-rendering: pixelated;
   overflow: hidden;
+}
+.stage .floor-fill {
+  position: absolute;
+  background-repeat: repeat;
+  background-size: 32px 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.stage .vfx-sleep,
+.sub .vfx-sleep,
+.sub-avatar-box .vfx-sleep {
+  display: inline-block;
+  width: 18px;
+  height: 16px;
+  background-image: var(--sleep-sheet);
+  background-size: 72px 16px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: sleep-float 1.8s steps(4) infinite;
+  pointer-events: none;
+}
+.stage .vfx-sleep { position: absolute; }
+@keyframes sleep-float {
+  from { background-position-x: 0; }
+  to { background-position-x: -72px; }
+}
+.stage .model-tag {
+  position: absolute;
+  left: 50%;
+  top: 31px;
+  transform: translateX(-50%);
+  padding: 1px 3px;
+  font: 700 4.5px/1 var(--po-font-px);
+  letter-spacing: .04em;
+  color: var(--mt-fg, #e2e8f0);
+  background: var(--mt-bg, #1b1528);
+  box-shadow: 0 0 0 1px var(--po-outline);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hist-toggle {
+  padding: 2px 6px;
+  border: 0;
+  font: 700 9.5px/1.1 var(--po-font-px);
+  background: #332542;
+  color: var(--po-focus);
+  box-shadow: 0 0 0 1px var(--po-line-hi), 0 0 0 2px var(--po-outline);
+  cursor: pointer;
+}
+.hist-toggle:hover { background: #46335b; color: #fff; }
+.hist-toggle[aria-expanded="true"] { background: #4f3a68; color: #fff; box-shadow: 0 0 0 1px var(--po-focus), 0 0 0 2px var(--po-outline); }
+.sub-model-pill {
+  padding: 1px 5px;
+  font: 700 9px/1.2 var(--po-font-px);
+  color: var(--mt-fg, #e2e8f0);
+  background: var(--mt-bg, #221a35);
+  box-shadow: 0 0 0 1px var(--po-outline);
+  flex-shrink: 0;
 }
 .stage.paused .sprite, .stage.paused .vfx-ambient { animation-play-state: paused !important; }
 .stage img, .stage .sprite { image-rendering: pixelated; }

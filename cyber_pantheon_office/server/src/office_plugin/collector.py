@@ -22,6 +22,8 @@ DEFAULT_WORKSPACE_NAME = "VideoIdea"
 DEFAULT_SUMMARIES_DB = Path.home() / ".gemini" / "antigravity" / "conversation_summaries.db"
 DEFAULT_BRAIN_DIR = Path.home() / ".gemini" / "antigravity" / "brain"
 LIVE_ACTIVITY_WINDOW_S = 10.0
+RECENT_BATCH_WINDOW_S = 1800.0  # 30 minutes counts as current active/recent work batch
+MAX_HISTORICAL_SUBAGENTS = 36   # Cap ancient idle history per room (active/current batch are NEVER capped)
 
 
 def _read_plugin_version() -> str:
@@ -43,13 +45,17 @@ def _read_plugin_version() -> str:
                 return ver
         except (OSError, json.JSONDecodeError):
             continue
-    return "2.4.1"
+    return "2.5.0"
 
 
 PLUGIN_VERSION = _read_plugin_version()
 
 # In-memory cache: str(path) -> (mtime_ns, size, parsed_usage_or_none)
 _USAGE_CACHE: dict[str, tuple[int, int, dict[str, Any] | None]] = {}
+# In-memory cache: str(path) -> (mtime_ns, size, last_model_or_none)
+_MODEL_CACHE: dict[str, tuple[int, int, str | None]] = {}
+# In-memory cache: str(members_path) -> (mtime_ns, size, active_member_ids, member_models_by_cid)
+_SWARM_ROSTER_CACHE: dict[str, tuple[int, int, frozenset[str], dict[str, str]]] = {}
 
 # In-memory cache: conversation_id -> (t_mtime_ns, t_size, tf_mtime_ns, steps_mtime_ns, is_terminal_turn_end)
 _PROBE_CACHE: dict[
@@ -393,12 +399,18 @@ def read_transcript_usage(
     try:
         with transcript.open("r", encoding="utf-8", errors="ignore") as f:
             for line in f:
-                if '"input_tokens"' not in line and '"output_tokens"' not in line:
+                if (
+                    '"input_tokens"' not in line
+                    and '"output_tokens"' not in line
+                    and '"model"' not in line
+                ):
                     continue
                 try:
                     obj = json.loads(line)
                 except json.JSONDecodeError:
                     continue
+                if obj.get("model"):
+                    last_model = str(obj["model"]).strip()
                 it = obj.get("input_tokens")
                 ot = obj.get("output_tokens")
                 ct = obj.get("cache_read_tokens")
@@ -407,8 +419,6 @@ def read_transcript_usage(
                     inp += int(it or 0)
                     out += int(ot or 0)
                     cache_read += int(ct or 0)
-                    if obj.get("model"):
-                        last_model = str(obj["model"])
     except OSError:
         return None
 
@@ -423,7 +433,71 @@ def read_transcript_usage(
             "model": last_model or None,
         }
     _USAGE_CACHE[cache_key] = (st.st_mtime_ns, st.st_size, result)
+    _MODEL_CACHE[cache_key] = (st.st_mtime_ns, st.st_size, last_model or None)
     return result
+
+
+def _read_transcript_model(
+    conversation_id: str | None,
+    brain_dir: Path | None = None,
+) -> str | None:
+    """Return latest model string seen in transcript.jsonl (cached alongside usage)."""
+    if not conversation_id:
+        return None
+    base = brain_dir if brain_dir is not None else DEFAULT_BRAIN_DIR
+    transcript = base / conversation_id / ".system_generated" / "logs" / "transcript.jsonl"
+    try:
+        st = transcript.stat()
+    except OSError:
+        return None
+    cache_key = str(transcript)
+    cached = _MODEL_CACHE.get(cache_key)
+    if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+    read_transcript_usage(conversation_id, brain_dir=brain_dir)
+    cached2 = _MODEL_CACHE.get(cache_key)
+    return cached2[2] if cached2 else None
+
+
+def _load_swarm_roster(
+    conversation_id: str | None,
+    brain_dir: Path | None = None,
+) -> tuple[frozenset[str], dict[str, str]]:
+    """Return (non_killed_member_cids, model_by_cid) from swarm/members.json with mtime+size cache."""
+    if not conversation_id:
+        return frozenset(), {}
+    base = brain_dir if brain_dir is not None else DEFAULT_BRAIN_DIR
+    mp = base / conversation_id / ".system_generated" / "swarm" / "members.json"
+    try:
+        st = mp.stat()
+    except OSError:
+        return frozenset(), {}
+    key = str(mp)
+    cached = _SWARM_ROSTER_CACHE.get(key)
+    if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2], cached[3]
+    active_ids: set[str] = set()
+    models: dict[str, str] = {}
+    try:
+        data = json.loads(mp.read_text(encoding="utf-8", errors="ignore"))
+        members = data.get("members")
+        if isinstance(members, dict):
+            for m in members.values():
+                if not isinstance(m, dict):
+                    continue
+                mcid = str(m.get("conversation_id") or "").strip()
+                if not mcid:
+                    continue
+                if not m.get("killed"):
+                    active_ids.add(mcid)
+                mod = str(m.get("applied_model") or m.get("model") or m.get("desired_model") or "").strip()
+                if mod:
+                    models[mcid] = mod
+    except (OSError, json.JSONDecodeError):
+        return frozenset(), {}
+    res_ids = frozenset(active_ids)
+    _SWARM_ROSTER_CACHE[key] = (st.st_mtime_ns, st.st_size, res_ids, models)
+    return res_ids, models
 
 
 def _post_conversation_service(
@@ -944,6 +1018,7 @@ def _assemble_snapshot(
                 "updateTime": None,
                 "summary": "No active conversation found",
                 "stepCount": None,
+                "model": None,
                 "usage": None,
                 "activeSubagents": 0,
                 "totalSubagents": 0,
@@ -975,6 +1050,13 @@ def _assemble_snapshot(
         summary = (state.get("summary") or "").strip()
         step_count = conv.get("stepCount")
         usage = read_transcript_usage(cid, brain_dir=brain_dir)
+        swarm_active_ids, swarm_models = _load_swarm_roster(cid, brain_dir=brain_dir)
+        dept_model = (
+            (usage.get("model") if usage else None)
+            or _read_transcript_model(cid, brain_dir=brain_dir)
+            or swarm_models.get(cid)
+            or None
+        )
         if usage:
             org_input_tokens += usage["inputTokens"]
             org_output_tokens += usage["outputTokens"]
@@ -983,6 +1065,7 @@ def _assemble_snapshot(
         children = get_children(cid)
         active_cnt = 0
         recent_24h_cnt = 0
+        cutoff_batch = now - timedelta(seconds=RECENT_BATCH_WINDOW_S)
         subagent_list: list[dict[str, Any]] = []
 
         for ch in children:
@@ -1000,10 +1083,16 @@ def _assemble_snapshot(
                 parent_conversation_id=cid,
             )
             ch_dt = _parse_iso(ch_upd)
-            if ch_run in ("RUNNING", "CANCELLING"):
+            is_active = ch_run in ("RUNNING", "CANCELLING")
+            if is_active:
                 active_cnt += 1
             if ch_dt and ch_dt >= cutoff_24h:
                 recent_24h_cnt += 1
+            is_current_batch = bool(
+                is_active
+                or (ch_id in swarm_active_ids)
+                or (ch_dt is not None and ch_dt >= cutoff_batch)
+            )
             subagent_list.append(
                 {
                     "id": ch_id,
@@ -1013,16 +1102,44 @@ def _assemble_snapshot(
                     "updateTime": ch_upd,
                     "stepCount": ch.get("stepCount"),
                     "summary": (ch_state.get("summary") or "").strip()[:240],
+                    "isCurrentBatch": is_current_batch,
                 }
             )
 
-        subagent_list.sort(key=lambda x: x.get("updateTime") or "", reverse=True)
-        top_subagents = subagent_list[:12]
+        # Sort active first, then current batch, then newest updateTime
+        subagent_list.sort(
+            key=lambda x: (
+                x.get("runState") in ("RUNNING", "CANCELLING"),
+                bool(x.get("isCurrentBatch")),
+                x.get("updateTime") or "",
+            ),
+            reverse=True,
+        )
+        # Never truncate active or current-batch subagents; cap only ancient idle history
+        current_subs = [s for s in subagent_list if s.get("isCurrentBatch")]
+        hist_subs = [s for s in subagent_list if not s.get("isCurrentBatch")]
+        top_subagents = current_subs + hist_subs[:MAX_HISTORICAL_SUBAGENTS]
+
         base = brain_dir if brain_dir is not None else DEFAULT_BRAIN_DIR
         dept_transcript_path = _resolve_transcript_path(cid, base)
-        for sub in top_subagents:
-            sub["usage"] = read_transcript_usage(sub["id"], brain_dir=brain_dir)
-            sub["transcriptPath"] = _resolve_transcript_path(sub["id"], base)
+        # Attach usage/model/transcriptPath for all current-batch + top 12 historical (all mtime+size cached)
+        usage_budget = max(len(current_subs) + 12, 12)
+        for idx, sub in enumerate(top_subagents):
+            sub_id = sub["id"]
+            sub_usage = (
+                read_transcript_usage(sub_id, brain_dir=brain_dir)
+                if idx < usage_budget
+                else None
+            )
+            sub_model = (
+                (sub_usage.get("model") if sub_usage else None)
+                or (_read_transcript_model(sub_id, brain_dir=brain_dir) if idx < usage_budget else None)
+                or swarm_models.get(sub_id)
+                or dept_model
+            )
+            sub["usage"] = sub_usage
+            sub["model"] = sub_model
+            sub["transcriptPath"] = _resolve_transcript_path(sub_id, base)
 
         total_active_subagents += active_cnt
         total_subagents += len(children)
@@ -1070,6 +1187,7 @@ def _assemble_snapshot(
             "updateTime": update_time,
             "summary": summary[:240],
             "stepCount": step_count,
+            "model": dept_model,
             "usage": usage,
             "activeSubagents": active_cnt,
             "totalSubagents": len(children),
@@ -1310,6 +1428,7 @@ def _offline_snapshot(ls_address: str, error: str, now: datetime) -> dict[str, A
             "updateTime": None,
             "summary": "Waiting for Antigravity telemetry",
             "stepCount": None,
+            "model": None,
             "usage": None,
             "activeSubagents": 0,
             "totalSubagents": 0,

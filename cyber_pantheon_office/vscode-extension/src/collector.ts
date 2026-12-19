@@ -9,11 +9,12 @@ import type {
   WorkspaceInfo,
 } from './types';
 
-export const EXTENSION_VERSION = '2.4.1';
+export const EXTENSION_VERSION = '2.5.0';
 const LIVE_ACTIVITY_WINDOW_MS = 10_000;
+const RECENT_BATCH_WINDOW_MS = 1_800_000; // 30m counts as current work batch
 const MAX_PRIMARY_DEPTS = 16;
 const MAX_OTHER_DEPTS = 12;
-const MAX_SUBAGENTS_PER_DEPT = 12;
+const MAX_HISTORICAL_SUBAGENTS = 36;
 
 export interface CollectOptions {
   /** Optional override directory containing conversation_summaries.db & brain/. */
@@ -82,10 +83,22 @@ type SqlJsStatic = {
 
 let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
+interface SwarmRosterCacheEntry {
+  mtimeMs: number;
+  size: number;
+  activeIds: Set<string>;
+  models: Map<string, string>;
+}
+
+const modelCache = new Map<string, { mtimeMs: number; size: number; model: string | null }>();
+const swarmRosterCache = new Map<string, SwarmRosterCacheEntry>();
+
 export function clearCollectorCaches(): void {
   usageCache.clear();
+  modelCache.clear();
   probeCache.clear();
   swarmParkedCache.clear();
+  swarmRosterCache.clear();
 }
 
 function expandHome(rawPath: string): string {
@@ -420,11 +433,19 @@ export function readTranscriptUsage(
     const content = fs.readFileSync(transcriptPath, 'utf8');
     const lines = content.split(/\r?\n/);
     for (const line of lines) {
-      if (!line || (!line.includes('"input_tokens"') && !line.includes('"output_tokens"'))) {
+      if (
+        !line ||
+        (!line.includes('"input_tokens"') &&
+          !line.includes('"output_tokens"') &&
+          !line.includes('"model"'))
+      ) {
         continue;
       }
       try {
         const obj = JSON.parse(line) as Record<string, unknown>;
+        if (typeof obj.model === 'string' && obj.model.trim()) {
+          lastModel = obj.model.trim();
+        }
         const it = obj.input_tokens;
         const ot = obj.output_tokens;
         const ct = obj.cache_read_tokens;
@@ -433,9 +454,6 @@ export function readTranscriptUsage(
           inputTokens += typeof it === 'number' ? Math.trunc(it) : 0;
           outputTokens += typeof ot === 'number' ? Math.trunc(ot) : 0;
           cacheReadTokens += typeof ct === 'number' ? Math.trunc(ct) : 0;
-          if (typeof obj.model === 'string' && obj.model.trim()) {
-            lastModel = obj.model.trim();
-          }
         }
       } catch {
         // Skip malformed partial lines
@@ -458,7 +476,72 @@ export function readTranscriptUsage(
       : null;
 
   usageCache.set(transcriptPath, { mtimeMs: st.mtimeMs, size: st.size, usage });
+  modelCache.set(transcriptPath, { mtimeMs: st.mtimeMs, size: st.size, model: lastModel || null });
   return usage;
+}
+
+function readTranscriptModel(conversationId: string, brainDir: string): string | null {
+  if (!conversationId) return null;
+  const transcriptPath = path.join(
+    brainDir,
+    conversationId,
+    '.system_generated',
+    'logs',
+    'transcript.jsonl'
+  );
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(transcriptPath);
+    if (!st.isFile()) return null;
+  } catch {
+    return null;
+  }
+  const cached = modelCache.get(transcriptPath);
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    return cached.model;
+  }
+  readTranscriptUsage(conversationId, brainDir);
+  return modelCache.get(transcriptPath)?.model ?? null;
+}
+
+function loadSwarmRoster(
+  conversationId: string,
+  brainDir: string
+): { activeIds: Set<string>; models: Map<string, string> } {
+  if (!conversationId) return { activeIds: new Set(), models: new Map() };
+  const membersPath = path.join(brainDir, conversationId, '.system_generated', 'swarm', 'members.json');
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(membersPath);
+    if (!st.isFile()) return { activeIds: new Set(), models: new Map() };
+  } catch {
+    return { activeIds: new Set(), models: new Map() };
+  }
+  const cached = swarmRosterCache.get(membersPath);
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    return { activeIds: cached.activeIds, models: cached.models };
+  }
+  const activeIds = new Set<string>();
+  const models = new Map<string, string>();
+  try {
+    const data = JSON.parse(fs.readFileSync(membersPath, 'utf8')) as {
+      members?: Record<string, Record<string, unknown>>;
+    };
+    if (data && data.members && typeof data.members === 'object') {
+      for (const m of Object.values(data.members)) {
+        if (!m || typeof m !== 'object') continue;
+        const mcid = typeof m.conversation_id === 'string' ? m.conversation_id.trim() : '';
+        if (!mcid) continue;
+        if (!m.killed) activeIds.add(mcid);
+        const mod = String(m.applied_model || m.model || m.desired_model || '').trim();
+        if (mod) models.set(mcid, mod);
+      }
+    }
+  } catch {
+    return { activeIds: new Set(), models: new Map() };
+  }
+  swarmRosterCache.set(membersPath, { mtimeMs: st.mtimeMs, size: st.size, activeIds, models });
+  return { activeIds, models };
 }
 
 function readLastTranscriptEntry(transcriptPath: string): Record<string, unknown> | null {
@@ -974,12 +1057,13 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
         cacheReadTokens: 112_800,
         totalTokens: 167_650,
         turns: 14,
-        model: 'gemini-3-pro',
+        model: 'gemini-4-neon-high',
       },
+      model: 'gemini-4-neon-high',
       transcriptPath: null,
-      activeSubagents: 2,
-      totalSubagents: 3,
-      recent24hSubagents: 3,
+      activeSubagents: 4,
+      totalSubagents: 6,
+      recent24hSubagents: 6,
       subagents: [
         {
           id: 'demo-sub-orch-01',
@@ -988,6 +1072,8 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
           runState: 'RUNNING',
           updateTime: isoAgo(12),
           stepCount: 16,
+          model: 'gemini-4-carbon-high',
+          isCurrentBatch: true,
           summary: 'Drafting release checklist and verifying workspace dependencies.',
           usage: {
             inputTokens: 42_100,
@@ -995,7 +1081,7 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
             cacheReadTokens: 31_000,
             totalTokens: 48_420,
             turns: 6,
-            model: 'gemini-3-flash',
+            model: 'gemini-4-carbon-high',
           },
           transcriptPath: null,
         },
@@ -1006,6 +1092,8 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
           runState: 'RUNNING',
           updateTime: isoAgo(44),
           stepCount: 11,
+          model: 'gemini-4-helium-high',
+          isCurrentBatch: true,
           summary: 'Reviewing README screenshots and Open VSX publishing metadata.',
           usage: {
             inputTokens: 29_500,
@@ -1013,25 +1101,87 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
             cacheReadTokens: 18_400,
             totalTokens: 33_680,
             turns: 4,
-            model: 'gemini-3-flash',
+            model: 'gemini-4-helium-high',
           },
           transcriptPath: null,
         },
         {
           id: 'demo-sub-orch-03',
           shortId: 'demo-sub',
+          label: 'sprite-renderer',
+          runState: 'RUNNING',
+          updateTime: isoAgo(52),
+          stepCount: 10,
+          model: 'gemini-4-hydrogen-high',
+          isCurrentBatch: true,
+          summary: 'Rendering crystal ice-blue Hydrogen hair variant sprites.',
+          usage: {
+            inputTokens: 22_100,
+            outputTokens: 3_110,
+            cacheReadTokens: 15_000,
+            totalTokens: 25_210,
+            turns: 4,
+            model: 'gemini-4-hydrogen-high',
+          },
+          transcriptPath: null,
+        },
+        {
+          id: 'demo-sub-orch-04',
+          shortId: 'demo-sub',
+          label: 'code-reviewer',
+          runState: 'RUNNING',
+          updateTime: isoAgo(65),
+          stepCount: 14,
+          model: 'claude-opus-4-6',
+          isCurrentBatch: true,
+          summary: 'Reviewing dynamic N-row layout edge cases.',
+          usage: {
+            inputTokens: 34_800,
+            outputTokens: 5_040,
+            cacheReadTokens: 21_200,
+            totalTokens: 39_840,
+            turns: 5,
+            model: 'claude-opus-4-6',
+          },
+          transcriptPath: null,
+        },
+        {
+          id: 'demo-sub-orch-05',
+          shortId: 'demo-sub',
+          label: 'spec-writer',
+          runState: 'IDLE',
+          updateTime: isoAgo(320),
+          stepCount: 9,
+          model: 'gpt-5.3-codex',
+          isCurrentBatch: true,
+          summary: 'Taking an afternoon nap after updating API contracts.',
+          usage: {
+            inputTokens: 18_200,
+            outputTokens: 2_600,
+            cacheReadTokens: 11_000,
+            totalTokens: 20_800,
+            turns: 3,
+            model: 'gpt-5.3-codex',
+          },
+          transcriptPath: null,
+        },
+        {
+          id: 'demo-sub-orch-06',
+          shortId: 'demo-sub',
           label: 'changelog-bot',
           runState: 'IDLE',
           updateTime: isoAgo(920),
           stepCount: 8,
-          summary: 'Prepared semantic version notes for v2.4.1.',
+          model: 'gemini-4-neon-high',
+          isCurrentBatch: true,
+          summary: 'Prepared semantic version notes for v2.5.0.',
           usage: {
             inputTokens: 15_400,
             outputTokens: 2_050,
             cacheReadTokens: 9_800,
             totalTokens: 17_450,
             turns: 3,
-            model: 'gemini-3-flash',
+            model: 'gemini-4-neon-high',
           },
           transcriptPath: null,
         },
@@ -1470,6 +1620,12 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
     const summary = cleanSnippet(conv.preview || '', 240);
     const inferred = inferDeptMetadata(label, workspaceName, summary, inWorkspace);
     const usage = readTranscriptUsage(cid, brainDir);
+    const swarmRoster = loadSwarmRoster(cid, brainDir);
+    const deptModel =
+      usage?.model ||
+      readTranscriptModel(cid, brainDir) ||
+      swarmRoster.models.get(cid) ||
+      null;
     if (usage) {
       orgInputTokens += usage.inputTokens;
       orgOutputTokens += usage.outputTokens;
@@ -1485,6 +1641,7 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
     const children = childrenByParent.get(cid) ?? [];
     let activeCnt = 0;
     let recent24hCnt = 0;
+    const cutoffBatchMs = nowMs - RECENT_BATCH_WINDOW_MS;
     const subagentRecords: SubagentInfo[] = [];
 
     for (const ch of children) {
@@ -1493,12 +1650,18 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
       const chRec = reconcileRunState(ch.status, chRawUpd, chId, brainDir, nowMs, cid);
       const chUpdMs = parseIsoMs(chRec.updateTime);
 
-      if (chRec.runState === 'RUNNING' || chRec.runState === 'CANCELLING') {
+      const isActive = chRec.runState === 'RUNNING' || chRec.runState === 'CANCELLING';
+      if (isActive) {
         activeCnt += 1;
       }
       if (chUpdMs !== null && chUpdMs >= cutoff24hMs) {
         recent24hCnt += 1;
       }
+      const isCurrentBatch = Boolean(
+        isActive ||
+          swarmRoster.activeIds.has(chId) ||
+          (chUpdMs !== null && chUpdMs >= cutoffBatchMs)
+      );
 
       subagentRecords.push({
         id: chId,
@@ -1508,15 +1671,34 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
         updateTime: chRec.updateTime,
         stepCount: ch.step_count,
         summary: cleanSnippet(ch.preview || '', 240),
+        isCurrentBatch,
       });
     }
 
-    subagentRecords.sort((a, b) => (b.updateTime || '').localeCompare(a.updateTime || ''));
-    const topSubagents = subagentRecords.slice(0, MAX_SUBAGENTS_PER_DEPT);
-    for (const sub of topSubagents) {
-      sub.usage = readTranscriptUsage(sub.id, brainDir);
+    subagentRecords.sort((a, b) => {
+      const aAct = Number(a.runState === 'RUNNING' || a.runState === 'CANCELLING');
+      const bAct = Number(b.runState === 'RUNNING' || b.runState === 'CANCELLING');
+      if (bAct !== aAct) return bAct - aAct;
+      const aCur = Number(Boolean(a.isCurrentBatch));
+      const bCur = Number(Boolean(b.isCurrentBatch));
+      if (bCur !== aCur) return bCur - aCur;
+      return (b.updateTime || '').localeCompare(a.updateTime || '');
+    });
+    const currentSubs = subagentRecords.filter((s) => s.isCurrentBatch);
+    const histSubs = subagentRecords.filter((s) => !s.isCurrentBatch);
+    const topSubagents = [...currentSubs, ...histSubs.slice(0, MAX_HISTORICAL_SUBAGENTS)];
+    const usageBudget = Math.max(currentSubs.length + 12, 12);
+    topSubagents.forEach((sub, idx) => {
+      const subUsage = idx < usageBudget ? readTranscriptUsage(sub.id, brainDir) : null;
+      const subModel =
+        subUsage?.model ||
+        (idx < usageBudget ? readTranscriptModel(sub.id, brainDir) : null) ||
+        swarmRoster.models.get(sub.id) ||
+        deptModel;
+      sub.usage = subUsage;
+      sub.model = subModel;
       sub.transcriptPath = getTranscriptPathIfExists(sub.id, brainDir);
-    }
+    });
 
     totalActiveSubagents += activeCnt;
     totalSubagents += children.length;
@@ -1542,6 +1724,7 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
       updateTime,
       summary,
       stepCount: conv.step_count,
+      model: deptModel,
       usage,
       transcriptPath: getTranscriptPathIfExists(cid, brainDir),
       activeSubagents: activeCnt,

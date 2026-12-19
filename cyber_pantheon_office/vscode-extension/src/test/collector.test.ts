@@ -418,14 +418,18 @@ test('Universal discovery, display limits, real telemetry, reconciliation & dual
       assert.equal(web.usage, null);
       assert.equal(web.transcriptPath, null);
 
-      // Subagent cap (14 total -> 12 listed, newest first with usage & transcriptPath)
+      // v2.5.0: active + current-batch never truncated; historical capped at 36 (all 14 returned here, newest/active first)
       assert.equal(backend.totalSubagents, 14);
-      assert.equal(backend.subagents.length, 12);
+      assert.equal(backend.subagents.length, 14);
+      assert.equal(backend.model, 'gemini-3-pro');
       assert.equal(backend.subagents[0].id, 'sub-backend-0014');
       assert.equal(backend.subagents[0].label, 'worker-14');
+      assert.equal(backend.subagents[0].isCurrentBatch, true);
       assert.equal(backend.subagents[0].usage?.totalTokens, 750);
       assert.equal(backend.subagents[0].transcriptPath, sub14Transcript);
       assert.equal(backend.subagents[1].usage, null);
+      // Subagent without its own transcript inherits parent department's model
+      assert.equal(backend.subagents[1].model, 'gemini-3-pro');
       assert.equal(backend.subagents[1].transcriptPath, null);
 
       // Org KPIs

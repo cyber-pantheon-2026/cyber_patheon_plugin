@@ -19,6 +19,8 @@ export interface SubagentInfo {
   updateTime: string | null;
   stepCount?: number | null;
   summary?: string;
+  model?: string | null;
+  isCurrentBatch?: boolean;
   usage?: TokenUsage | null;
   transcriptPath?: string | null;
 }
@@ -50,6 +52,7 @@ export interface DepartmentInfo {
   updateTime: string | null;
   summary: string;
   stepCount?: number | null;
+  model?: string | null;
   usage?: TokenUsage | null;
   transcriptPath?: string | null;
   activeSubagents: number;

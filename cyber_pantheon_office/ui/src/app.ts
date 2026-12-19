@@ -3,7 +3,7 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
-import { PIXEL_ASSETS, PIXEL_CHARS, PIXEL_LAYOUT, PLUGIN_VERSION } from './generated_assets';
+import { PIXEL_ASSETS, PIXEL_CHARS, PIXEL_LAYOUT, PIXEL_VFX, PLUGIN_VERSION } from './generated_assets';
 import { I18N, type Lang } from './i18n';
 
 type ThemeKey = 'cozy_wood' | 'cyber_violet' | 'midnight_neon';
@@ -27,6 +27,8 @@ interface SubagentInfo {
   updateTime: string | null;
   stepCount?: number | null;
   summary?: string;
+  model?: string | null;
+  isCurrentBatch?: boolean;
   usage?: TokenUsage | null;
   transcriptPath?: string | null;
 }
@@ -71,6 +73,7 @@ interface DepartmentInfo {
   updateTime: string | null;
   summary: string;
   stepCount?: number | null;
+  model?: string | null;
   usage?: TokenUsage | null;
   transcriptPath?: string | null;
   activeSubagents: number;
@@ -133,7 +136,23 @@ interface RoomPrefs {
   deco: Record<DecoKey, boolean>;
 }
 
-const CAST = ['gemini', 'chatgpt', 'claude'] as const;
+type CharSpriteKey =
+  | 'gemini'
+  | 'gemini_neon'
+  | 'gemini_carbon'
+  | 'gemini_helium'
+  | 'gemini_hydrogen'
+  | 'claude'
+  | 'chatgpt';
+
+interface ModelAppearance {
+  char: CharSpriteKey;
+  shortTag: string;
+  badgeLabel: string;
+  tagColor: string;
+  tagBg: string;
+}
+
 const THEMES: ThemeKey[] = ['cozy_wood', 'cyber_violet', 'midnight_neon'];
 const DECOS: DecoKey[] = ['plants', 'coffee_bar', 'cat_tree', 'neon_sign', 'bookshelves'];
 const LANGS: Array<{ code: Lang; label: string }> = [
@@ -163,13 +182,12 @@ const WORKING_FRESH_MS = 120_000; // RUNNING + no update > 2m => thinking
 const REFRESH_TIMEOUT_MS = 10_000; // 10s per-transport timeout guard via Promise.race
 const MAX_INFLIGHT_MS = REFRESH_TIMEOUT_MS * 3 + 2_000; // Allow full 3-tier fallback before watchdog intervenes
 const ALL_REFRESH_TRANSPORTS: RefreshTransport[] = ['tool_refresh', 'resource_state', 'tool_open'];
-const MAX_SEATS = 6; // 1 lead + up to 5 subagents
+const SMALL_HISTORY_INLINE_LIMIT = 5; // Show small rooms (<=5 historical subagents) inline; fold large archives
+const EXPANDED_HISTORY_MAX = 24; // Safety cap when user clicks "+N history"
+const SEATS_PER_ROW = 3;
 const SG = PIXEL_LAYOUT.seat_grid;
-const SLOTS: Array<[number, number]> = Array.from({ length: MAX_SEATS }, (_, i) => [
-  SG.col_x[i % 3],
-  SG.first_row_y + Math.floor(i / 3) * SG.row_step_y,
-]);
 const [CX, CY] = PIXEL_LAYOUT.cell_offset;
+const expandedHistoryRooms = new Set<string>();
 
 let currentSnapshot: OfficeSnapshot | null = null;
 let lang: Lang = loadSavedLang();
@@ -699,28 +717,151 @@ async function handleVsOpenConversationResult(msg: {
   );
 }
 
-function seatsFor(d: DepartmentInfo) {
-  if (d.runState === 'OFFLINE' || !d.conversationId) return [];
-  const sortedSubs = [...d.subagents].sort(
-    (a, b) => Number(b.runState === 'RUNNING') - Number(a.runState === 'RUNNING')
+function resolveModelAppearance(modelStr: string | null | undefined): ModelAppearance {
+  const m = String(modelStr || '').trim().toLowerCase();
+
+  // 1. Claude (小克)
+  if (/claude|opus|sonnet|haiku/.test(m)) {
+    if (m.includes('opus')) {
+      return { char: 'claude', shortTag: 'OPUS', badgeLabel: 'Opus', tagColor: '#fdba74', tagBg: '#3b1c0c' };
+    }
+    if (m.includes('sonnet')) {
+      return { char: 'claude', shortTag: 'SONN', badgeLabel: 'Sonnet', tagColor: '#fdba74', tagBg: '#3b1c0c' };
+    }
+    if (m.includes('haiku')) {
+      return { char: 'claude', shortTag: 'HAIK', badgeLabel: 'Haiku', tagColor: '#fed7aa', tagBg: '#3b1c0c' };
+    }
+    return { char: 'claude', shortTag: 'CLAU', badgeLabel: 'Claude', tagColor: '#fdba74', tagBg: '#3b1c0c' };
+  }
+
+  // 2. ChatGPT (龍娘)
+  if (/gpt|chatgpt|codex|\bo1\b|\bo3\b|\bo4\b|o1[-_]|o3[-_]|o4[-_]/.test(m)) {
+    if (m.includes('codex')) {
+      return { char: 'chatgpt', shortTag: 'CODX', badgeLabel: 'Codex', tagColor: '#e2e8f0', tagBg: '#252238' };
+    }
+    if (/\bo4\b|o4[-_]/.test(m)) {
+      return { char: 'chatgpt', shortTag: 'O4', badgeLabel: 'o4', tagColor: '#e2e8f0', tagBg: '#252238' };
+    }
+    if (/\bo3\b|o3[-_]/.test(m)) {
+      return { char: 'chatgpt', shortTag: 'O3', badgeLabel: 'o3', tagColor: '#e2e8f0', tagBg: '#252238' };
+    }
+    if (/\bo1\b|o1[-_]/.test(m)) {
+      return { char: 'chatgpt', shortTag: 'O1', badgeLabel: 'o1', tagColor: '#e2e8f0', tagBg: '#252238' };
+    }
+    return { char: 'chatgpt', shortTag: 'GPT', badgeLabel: 'GPT', tagColor: '#e2e8f0', tagBg: '#252238' };
+  }
+
+  // 3. Gemini (哈基米) + hair palette variants for Neon / Carbon / Helium / Hydrogen
+  if (m.includes('neon')) {
+    return { char: 'gemini_neon', shortTag: 'NEON', badgeLabel: 'Neon', tagColor: '#ff85b3', tagBg: '#2c1540' };
+  }
+  if (m.includes('carbon')) {
+    return { char: 'gemini_carbon', shortTag: 'CARB', badgeLabel: 'Carbon', tagColor: '#e2e8f0', tagBg: '#1e212b' };
+  }
+  if (m.includes('helium')) {
+    return { char: 'gemini_helium', shortTag: 'HELI', badgeLabel: 'Helium', tagColor: '#fde68a', tagBg: '#382509' };
+  }
+  if (m.includes('hydrogen')) {
+    return { char: 'gemini_hydrogen', shortTag: 'H2', badgeLabel: 'Hydrogen', tagColor: '#7dd3fc', tagBg: '#0c2740' };
+  }
+  if (m.includes('flash')) {
+    return { char: 'gemini', shortTag: 'FLSH', badgeLabel: 'Flash', tagColor: '#c4b5fd', tagBg: '#221a3a' };
+  }
+  if (m.includes('pro')) {
+    return { char: 'gemini', shortTag: 'PRO', badgeLabel: 'Pro', tagColor: '#a5b4fc', tagBg: '#1e1c3d' };
+  }
+  return { char: 'gemini', shortTag: 'GEM', badgeLabel: 'Gemini', tagColor: '#c4b5fd', tagBg: '#221a3a' };
+}
+
+function deptModelFor(d: DepartmentInfo): string | null {
+  return d.model || d.usage?.model || null;
+}
+
+function subModelFor(s: SubagentInfo, d: DepartmentInfo): string | null {
+  return s.model || s.usage?.model || deptModelFor(d);
+}
+
+interface SeatPlan {
+  seats: Array<{
+    lead: boolean;
+    label: string;
+    id: string;
+    state: 'working' | 'thinking' | 'idle';
+    model: string | null;
+    appearance: ModelAppearance;
+  }>;
+  hiddenHistoryCount: number;
+  hasCollapsibleHistory: boolean;
+  isExpanded: boolean;
+}
+
+function seatPlanFor(d: DepartmentInfo): SeatPlan {
+  if (d.runState === 'OFFLINE' || !d.conversationId) {
+    return { seats: [], hiddenHistoryCount: 0, hasCollapsibleHistory: false, isExpanded: false };
+  }
+  const leadModel = deptModelFor(d);
+  const activeSubs = d.subagents.filter((s) => s.runState === 'RUNNING' || s.runState === 'CANCELLING');
+  const currentBatchIdle = d.subagents.filter(
+    (s) => s.runState !== 'RUNNING' && s.runState !== 'CANCELLING' && Boolean(s.isCurrentBatch)
   );
-  const shown = sortedSubs.slice(0, MAX_SEATS - 1);
-  return [
+  const historicalSubs = d.subagents.filter(
+    (s) => s.runState !== 'RUNNING' && s.runState !== 'CANCELLING' && !s.isCurrentBatch
+  );
+  const isExpanded = expandedHistoryRooms.has(d.key);
+
+  let shownSubs: SubagentInfo[];
+  const largeHistory =
+    historicalSubs.length > SMALL_HISTORY_INLINE_LIMIT ||
+    d.totalSubagents > activeSubs.length + currentBatchIdle.length + SMALL_HISTORY_INLINE_LIMIT;
+
+  if (isExpanded) {
+    shownSubs = [...activeSubs, ...currentBatchIdle, ...historicalSubs.slice(0, EXPANDED_HISTORY_MAX)];
+  } else if (!largeHistory) {
+    shownSubs = [...activeSubs, ...currentBatchIdle, ...historicalSubs];
+  } else {
+    // Anti-explosion safety valve: 100% of active + current batch; if none, keep up to 2 recent napping buddies
+    const primary = [...activeSubs, ...currentBatchIdle];
+    shownSubs = primary.length > 0 ? primary : historicalSubs.slice(0, 2);
+  }
+
+  const hiddenHistoryCount = Math.max(0, d.totalSubagents - shownSubs.length);
+  const hasCollapsibleHistory = largeHistory && (hiddenHistoryCount > 0 || isExpanded);
+
+  const seats = [
     {
       lead: true,
       label: d.name,
       id: d.conversationId.slice(0, 8),
       state: seatState(d.runState, d.updateTime),
-      char: CAST[0] as (typeof CAST)[number],
+      model: leadModel,
+      appearance: resolveModelAppearance(leadModel),
     },
-    ...shown.map((s, idx) => ({
-      lead: false,
-      label: s.label,
-      id: s.shortId,
-      state: seatState(s.runState, s.updateTime),
-      char: CAST[(idx + 1) % CAST.length] as (typeof CAST)[number],
-    })),
+    ...shownSubs.map((s) => {
+      const m = subModelFor(s, d);
+      return {
+        lead: false,
+        label: s.label,
+        id: s.shortId,
+        state: seatState(s.runState, s.updateTime),
+        model: m,
+        appearance: resolveModelAppearance(m),
+      };
+    }),
   ];
+
+  return { seats, hiddenHistoryCount, hasCollapsibleHistory, isExpanded };
+}
+
+function stageMetrics(seatCount: number): { rows: number; stageH: number; firstRowY: number } {
+  const rows = Math.max(1, Math.ceil(Math.max(1, seatCount) / SEATS_PER_ROW));
+  if (rows === 1) {
+    return { rows: 1, stageH: 112, firstRowY: 56 };
+  }
+  return {
+    rows,
+    stageH: 144 + (rows - 2) * SG.row_step_y,
+    firstRowY: SG.first_row_y,
+  };
 }
 
 function layerImg(src: string, z: number): string {
@@ -733,40 +874,77 @@ function atImg(src: string, x: number, y: number, w: number, h: number, z: numbe
 
 function stageSignature(d: DepartmentInfo): string {
   const p = getPrefs(d.key);
+  const plan = seatPlanFor(d);
   return JSON.stringify([
     d.runState,
     seatState(d.runState, d.updateTime),
+    deptModelFor(d),
     d.totalSubagents,
+    plan.isExpanded,
     p.theme,
     p.deco,
-    d.subagents.slice(0, 5).map((s) => [s.id, s.runState, seatState(s.runState, s.updateTime)]),
+    plan.seats.map((s) => [s.id, s.state, s.appearance.char, s.appearance.shortTag]),
   ]);
 }
 
-function stageHTML(d: DepartmentInfo): string {
+function stageHTML(d: DepartmentInfo): { html: string; stageH: number } {
   const p = getPrefs(d.key);
   const th = p.theme;
   const A = PIXEL_ASSETS[th];
-  const seats = seatsFor(d);
-  const hidden = Math.max(0, d.totalSubagents - Math.max(0, seats.length - 1));
+  const plan = seatPlanFor(d);
+  const { seats, hiddenHistoryCount } = plan;
   const isOffline = d.runState === 'OFFLINE' || !d.conversationId;
+  const { rows, stageH, firstRowY } = stageMetrics(isOffline ? 1 : seats.length);
+  const dict = t();
 
-  let h = `<div class="stage ${isOffline ? 'offline' : ''}">`;
-  h += layerImg(A.room_base, 1);
-  if (p.deco.bookshelves) h += layerImg(A.layers.bookshelves, 2);
-  if (p.deco.neon_sign) {
-    h += `<i class="sprite neon" style="--sheet:url(${A.neon});left:${PIXEL_LAYOUT.neon[0]}px;top:${PIXEL_LAYOUT.neon[1]}px;z-index:3"></i>`;
+  let h = `<div class="stage ${isOffline ? 'offline' : ''}" data-rows="${rows}" style="--stage-h:${stageH}px">`;
+
+  if (rows === 2) {
+    h += layerImg(A.room_base, 1);
+    if (p.deco.bookshelves) h += layerImg(A.layers.bookshelves, 2);
+    if (p.deco.neon_sign) {
+      h += `<i class="sprite neon" style="--sheet:url(${A.neon});left:${PIXEL_LAYOUT.neon[0]}px;top:${PIXEL_LAYOUT.neon[1]}px;z-index:3"></i>`;
+    }
+    if (p.deco.coffee_bar) h += layerImg(A.layers.coffee_bar, 4);
+    if (p.deco.plants) h += layerImg(A.layers.plants, 5);
+  } else {
+    h += `<i class="floor-fill" style="left:0;top:48px;width:224px;height:${stageH - 48}px;background-image:url(${A.floor_tile});z-index:0"></i>`;
+    h += atImg(A.room_top, 0, 0, 224, 80, 1);
+    if (rows === 1) {
+      h += atImg(A.rug_band, 40, 62, 152, 44, 2);
+    } else {
+      h += atImg(A.rug_band, 40, 92, 152, 48, 2);
+      h += atImg(A.rug_band, 40, stageH - 52, 152, 48, 2);
+    }
+    if (p.deco.bookshelves) h += atImg(A.bookshelf_spr, 188, 18, 32, 48, 3);
+    if (p.deco.neon_sign) {
+      h += `<i class="sprite neon" style="--sheet:url(${A.neon});left:${PIXEL_LAYOUT.neon[0]}px;top:${PIXEL_LAYOUT.neon[1]}px;z-index:3"></i>`;
+    }
+    if (p.deco.coffee_bar) h += atImg(A.coffee_bar_spr, 4, 28, 32, 40, 4);
+    if (p.deco.plants) {
+      h += atImg(A.plant_tall_spr, 168, 36, 16, 32, 5);
+      h += atImg(A.plant_small_spr, 6, stageH - 28, 16, 24, 48);
+    }
   }
-  if (p.deco.coffee_bar) h += layerImg(A.layers.coffee_bar, 4);
-  if (p.deco.plants) h += layerImg(A.layers.plants, 5);
 
   seats.forEach((s, i) => {
-    const [x, y] = SLOTS[i];
-    const z = 10 + i;
+    const col = i % SEATS_PER_ROW;
+    const row = Math.floor(i / SEATS_PER_ROW);
+    const x = SG.col_x[col];
+    const y = firstRowY + row * SG.row_step_y;
+    const z = 10 + row * 4 + col;
     const on = s.state !== 'idle';
     const delay = (-(i * 0.23)).toFixed(2);
-    const charUrl = PIXEL_CHARS[s.char];
-    h += `<div class="seat" style="position:absolute;left:${x}px;top:${y}px;width:48px;height:48px;z-index:${z}">`;
+    const charUrl = PIXEL_CHARS[s.appearance.char] || PIXEL_CHARS.gemini;
+    const stateLabel =
+      s.state === 'working'
+        ? dict.status.WORKING
+        : s.state === 'thinking'
+          ? dict.status.THINKING
+          : dict.nappingStatus;
+    const seatTip = `${s.label} · ${s.model || s.appearance.badgeLabel} · ${stateLabel}`;
+
+    h += `<div class="seat" data-char="${esc(s.appearance.char)}" data-state="${s.state}" title="${esc(seatTip)}" style="position:absolute;left:${x}px;top:${y}px;width:48px;height:48px;z-index:${z}">`;
     h += atImg(A.chair, 0, 0, 48, 48, 1);
     if (on) {
       h += `<i class="sprite vfx-glow ${th}" style="left:7px;top:20px;z-index:2;opacity:.85;animation-delay:${delay}s"></i>`;
@@ -781,19 +959,28 @@ function stageHTML(d: DepartmentInfo): string {
       h += `<i class="sprite vfx-sparkles ${th}" style="left:24px;top:27px;z-index:6;animation-delay:${delay}s"></i>`;
     }
     if (s.lead) {
-      h += `<i class="nameplate" style="left:21px;top:34px;background:${d.accent};z-index:6"></i>`;
+      h += `<i class="nameplate" style="left:21px;top:28px;background:${d.accent};z-index:6"></i>`;
     }
-    if (on || s.lead) {
+    h += `<span class="model-tag" style="--mt-fg:${s.appearance.tagColor};--mt-bg:${s.appearance.tagBg};z-index:7">${esc(s.appearance.shortTag)}</span>`;
+    if (on) {
       h += `<i class="sprite vfx-bubble ${s.lead ? '' : 'icon'} ${s.state}" style="left:${s.lead ? 12 : 30}px;top:2px;z-index:40"></i>`;
+    } else {
+      h += `<i class="sprite vfx-sleep" style="--sleep-sheet:url(${PIXEL_VFX.sleep});left:26px;top:0px;z-index:40;animation-delay:${delay}s"></i>`;
     }
     h += `</div>`;
   });
 
-  if (p.deco.cat_tree) h += layerImg(A.layers.cat_tree, 30);
+  if (p.deco.cat_tree) {
+    if (rows === 2) {
+      h += layerImg(A.layers.cat_tree, 46);
+    } else {
+      h += atImg(A.cat_tree_spr, 196, stageH - 52, 24, 48, 46);
+    }
+  }
   h += `<i class="vfx-ambient ${th}" style="z-index:50"></i>`;
-  if (hidden > 0) h += `<span class="plaque" style="z-index:60">+${hidden}</span>`;
+  if (hiddenHistoryCount > 0) h += `<span class="plaque" style="z-index:60">+${hiddenHistoryCount}</span>`;
   if (isOffline) h += `<span class="offline-sign" style="z-index:70">${esc(t().status.OFFLINE)}</span>`;
-  return h + `</div>`;
+  return { html: h + `</div>`, stageH };
 }
 
 function getWorkspaces(snap: OfficeSnapshot): WorkspaceInfo[] {
@@ -859,6 +1046,15 @@ function buildRoomInnerHTML(d: DepartmentInfo): string {
   const stKey = statusKeyFor(d);
   const tagClass = stKey === 'THINKING' ? 'CANCELLING' : d.runState;
   const tokBadge = d.usage ? ` · ${fmtTokens(d.usage.totalTokens)} ${dict.tokShort}` : '';
+  const renderedStage = stageHTML(d);
+  const plan = seatPlanFor(d);
+  const histBtn = plan.hasCollapsibleHistory
+    ? `<button type="button" class="hist-toggle" data-toggle-hist="${esc(d.key)}" aria-expanded="${plan.isExpanded}">${
+        plan.isExpanded
+          ? `${esc(dict.historyHide)} ▴`
+          : `+${plan.hiddenHistoryCount} ${esc(dict.historyShow)} ▾`
+      }</button>`
+    : '';
 
   return `
     <span class="vfx-cursor" aria-hidden="true"><i class="sprite"></i><i class="sprite"></i><i class="sprite"></i><i class="sprite"></i></span>
@@ -870,7 +1066,7 @@ function buildRoomInnerHTML(d: DepartmentInfo): string {
       <span class="state-tag ${esc(tagClass)}" title="${esc(dict.statusTip)}">${esc(dict.status[stKey])}</span>
     </div>
     <button class="stage-btn" type="button" data-open="${esc(d.key)}" aria-label="${esc(loc.name)}: ${esc(dict.status[stKey])}">
-      <div class="stage-wrap" style="--letterbox:${PIXEL_LAYOUT.letterbox[p.theme]}">${stageHTML(d)}</div>
+      <div class="stage-wrap" style="--letterbox:${PIXEL_LAYOUT.letterbox[p.theme]};--stage-h:${renderedStage.stageH}px">${renderedStage.html}</div>
     </button>
     <p class="room-desc">${esc(loc.role)}</p>
     <div class="room-ctrl">
@@ -889,7 +1085,7 @@ function buildRoomInnerHTML(d: DepartmentInfo): string {
     </div>
     <div class="room-foot">
       <span><b>${d.activeSubagents}</b> ${esc(dict.footActive)} / <b>${d.totalSubagents}</b> ${esc(dict.footTotal)} · +${d.recent24hSubagents} 24H${tokBadge}</span>
-      <span data-upd="${esc(d.key)}">${esc(dict.upd)} ${relTime(d.updateTime)}</span>
+      <span style="display:inline-flex;align-items:center;gap:6px">${histBtn}<span data-upd="${esc(d.key)}">${esc(dict.upd)} ${relTime(d.updateTime)}</span></span>
     </div>`;
 }
 
@@ -1298,7 +1494,7 @@ function mountSheetSkeleton(panel: HTMLElement, snap: OfficeSnapshot, d: Departm
         <button class="pbtn sh-close" type="button" id="sh-close" aria-label="${esc(dict.close)}">${esc(dict.close)}</button>
       </div>
     </div>
-    <div id="sheet-hero" class="stage-wrap sheet-stage" style="margin-top:12px;--letterbox:${PIXEL_LAYOUT.letterbox[p.theme]}">${stageHTML(d)}</div>
+    <div id="sheet-hero" class="stage-wrap sheet-stage" style="margin-top:12px;--letterbox:${PIXEL_LAYOUT.letterbox[p.theme]};--stage-h:${(() => { const r = stageHTML(d); return `${r.stageH}px">${r.html}`; })()}</div>
     <div id="sheet-body" class="sheet-body">
       <section class="sheet-section">
         <div class="sec-head">
@@ -1572,8 +1768,10 @@ function patchSheetInPlace(panel: HTMLElement, snap: OfficeSnapshot, d: Departme
   if (nextHeroSig !== sheetHeroSig) {
     const hero = panel.querySelector<HTMLElement>('#sheet-hero');
     if (hero) {
+      const rendered = stageHTML(d);
       hero.style.setProperty('--letterbox', PIXEL_LAYOUT.letterbox[p.theme]);
-      hero.innerHTML = stageHTML(d);
+      hero.style.setProperty('--stage-h', `${rendered.stageH}px`);
+      hero.innerHTML = rendered.html;
       observeStageWrap(hero);
     }
     sheetHeroSig = nextHeroSig;
@@ -1727,25 +1925,31 @@ function patchSheetInPlace(panel: HTMLElement, snap: OfficeSnapshot, d: Departme
   // 9. Subagents list (clickable rows -> Layer 2 modal, diffed by signature)
   setTxt('subs-count', `(${d.subagents.length} / ${d.totalSubagents})`);
   const nextSubsSig = JSON.stringify(
-    d.subagents.map((s) => [s.id, s.label, s.runState, seatState(s.runState, s.updateTime), Boolean(s.usage)])
+    d.subagents.map((s) => [s.id, s.label, s.runState, seatState(s.runState, s.updateTime), subModelFor(s, d), Boolean(s.usage)])
   );
   const subsEl = q('subs-list');
   if (subsEl) {
     if (nextSubsSig !== sheetSubsSig) {
       subsEl.innerHTML =
         d.subagents
-          .map((s, i) => {
-            const c = CAST[(i + 1) % CAST.length];
+          .map((s) => {
+            const appMeta = resolveModelAppearance(subModelFor(s, d));
             const state = seatState(s.runState, s.updateTime);
-            const charUrl = PIXEL_CHARS[c];
+            const charUrl = PIXEL_CHARS[appMeta.char] || PIXEL_CHARS.gemini;
             const tokPill = s.usage
               ? `<span class="sub-tok" data-sub-tok="${esc(s.id)}">${fmtTokens(s.usage.totalTokens)} ${esc(dict.tokShort)}</span>`
               : '';
+            const modelPill = `<span class="sub-model-pill" style="--mt-fg:${appMeta.tagColor};--mt-bg:${appMeta.tagBg}" title="${esc(subModelFor(s, d) || appMeta.badgeLabel)}">${esc(appMeta.badgeLabel)}</span>`;
+            const stateIco =
+              state === 'idle'
+                ? `<i class="sprite vfx-sleep" style="--sleep-sheet:url(${PIXEL_VFX.sleep})" title="${esc(dict.nappingStatus)}"></i>`
+                : `<i class="sprite vfx-bubble icon ${state}"></i>`;
             return `<button type="button" class="sub sub-btn" data-open-sub="${esc(s.id)}" title="${esc(dict.inspectSubagent)} · ${esc(s.id)}">
               <i class="head" style="background-image:${charUrl ? `url(${charUrl})` : 'none'};background-position:${state === 'working' ? -96 : 0}px 0" aria-hidden="true"></i>
               <span class="lbl">${esc(s.label)} <span class="id">${esc(s.shortId)}</span></span>
+              ${modelPill}
               <span class="sub-tok-wrap">${tokPill}</span>
-              <span class="st"><i class="sprite vfx-bubble icon ${state}"></i></span>
+              <span class="st">${stateIco}</span>
               <span class="t" data-sub-t="${esc(s.id)}">${relTime(s.updateTime)}</span>
               <span class="sub-chev" aria-hidden="true">›</span>
             </button>`;
@@ -1954,9 +2158,13 @@ function mountSubSheetSkeleton(
   const state = seatState(s.runState, s.updateTime);
   const stKey = subStatusKeyFor(s);
   const tagClass = stKey === 'THINKING' ? 'CANCELLING' : s.runState;
-  const charKey = CAST[(Math.max(0, subIdx) + 1) % CAST.length];
-  const charUrl = PIXEL_CHARS[charKey];
+  const appMeta = resolveModelAppearance(subModelFor(s, d));
+  const charUrl = PIXEL_CHARS[appMeta.char] || PIXEL_CHARS.gemini;
   const hasUsage = Boolean(s.usage);
+  const avatarBubble =
+    state === 'idle'
+      ? `<i class="sprite vfx-sleep sub-avatar-bubble" data-ss="avatar-bubble" style="--sleep-sheet:url(${PIXEL_VFX.sleep})"></i>`
+      : `<i class="sprite vfx-bubble icon ${state} sub-avatar-bubble" data-ss="avatar-bubble"></i>`;
 
   panel.style.setProperty('--accent', d.accent);
   panel.innerHTML = `
@@ -1965,7 +2173,7 @@ function mountSubSheetSkeleton(
       <button class="pbtn sub-back-btn" type="button" id="sub-back">${esc(dict.back)}</button>
       <div class="sub-avatar-box" aria-hidden="true">
         ${charUrl ? `<i class="sprite char" data-ss="avatar-char" data-anim="${ANIM_FOR_STATE[state]}" style="--sheet:url(${charUrl})"></i>` : ''}
-        <i class="sprite vfx-bubble icon ${state} sub-avatar-bubble" data-ss="avatar-bubble"></i>
+        ${avatarBubble}
       </div>
       <div class="sh-head-main">
         <div class="sub-title-row">
@@ -2085,14 +2293,25 @@ function patchSubSheetInPlace(
   };
 
   // 1. Header avatar, title, status pill, Open Subagent Chat button
+  const appMeta = resolveModelAppearance(subModelFor(s, d));
+  const charUrl = PIXEL_CHARS[appMeta.char] || PIXEL_CHARS.gemini;
   const charEl = q('avatar-char');
-  if (charEl && charEl.dataset.anim !== ANIM_FOR_STATE[state]) {
-    charEl.dataset.anim = ANIM_FOR_STATE[state];
+  if (charEl) {
+    if (charEl.dataset.anim !== ANIM_FOR_STATE[state]) {
+      charEl.dataset.anim = ANIM_FOR_STATE[state];
+    }
+    if (charUrl) charEl.style.setProperty('--sheet', `url(${charUrl})`);
   }
   const bubbleEl = q('avatar-bubble');
-  const nextBubbleCls = `sprite vfx-bubble icon ${state} sub-avatar-bubble`;
+  const nextBubbleCls =
+    state === 'idle'
+      ? 'sprite vfx-sleep sub-avatar-bubble'
+      : `sprite vfx-bubble icon ${state} sub-avatar-bubble`;
   if (bubbleEl && bubbleEl.className !== nextBubbleCls) {
     bubbleEl.className = nextBubbleCls;
+    if (state === 'idle') {
+      bubbleEl.style.setProperty('--sleep-sheet', `url(${PIXEL_VFX.sleep})`);
+    }
   }
   setTxt('title', s.label);
   setTxt('short-id', s.shortId);
@@ -2476,6 +2695,20 @@ document.addEventListener('click', async (e) => {
     } else {
       enterDeptEditMode(key);
     }
+    return;
+  }
+
+  const histBtn = target.closest<HTMLButtonElement>('[data-toggle-hist]');
+  if (histBtn && histBtn.dataset.toggleHist) {
+    const key = histBtn.dataset.toggleHist;
+    if (expandedHistoryRooms.has(key)) {
+      expandedHistoryRooms.delete(key);
+    } else {
+      expandedHistoryRooms.add(key);
+    }
+    const d = currentSnapshot?.departments.find((x) => x.key === key);
+    if (d) patchSingleRoom(d, true);
+    if (openDeptKey === key) syncSheet(key, false);
     return;
   }
 

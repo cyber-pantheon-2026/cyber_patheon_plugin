@@ -1,4 +1,4 @@
-# Cyber Pantheon Office — Pixel Office Simulation (`v2.4.1`)
+# Cyber Pantheon Office — Pixel Office Simulation (`v2.5.0`)
 
 > A universal, cross-platform 2D pixel-art virtual office extension for **Antigravity IDE** & **VS Code**.
 > Watch your AI conversations & subagents type, think, and idle in real time with **Q-chibi pixel sprites**, **2-layer token telemetry modals**, **direct Jump-to-Chat**, **editable room subtitles & descriptions**, **swappable room themes & decor**, **press-and-hold workspace switching**, **EN / 繁中 / 日本語** UI, and **interactive Demo Mode** — built in pure TypeScript with **zero Python** and **zero native addons**.
@@ -24,6 +24,8 @@
 
 ## Key Features
 
+- **Real Model Character Mapping & Gemini Hair Variants**: Every desk reflects the agent's real model (`Claude` / `Opus` / `Sonnet` / `Haiku` → Claude-chan, `GPT` / `o1` / `o3` / `o4` / `Codex` → Dragon-chan, `Gemini` → Hajimi with distinct pixel hair palettes for **Neon**, **Carbon**, **Helium**, and **Hydrogen**) plus compact desk model badges & tooltips.
+- **Dynamic N-Row Office & Cozy Afternoon-Nap Idle Animation**: Rooms dynamically resize to 1, 2, 3+ rows (3 seats/row) to show 100% of active & current-batch subagents with a collapsible `+N HISTORY` toggle for large archives — and idle agents peacefully nap at their desks with floating pixel `zZz` bubbles until they wake up to work!
 - **Universal Cross-Platform Telemetry (Linux, macOS, Windows)**: Reads local Antigravity `conversation_summaries.db` and `brain/` directly in TypeScript using Node 22.5+ built-in `node:sqlite` (WAL-native fast-path) with automatic pure-WASM `sql.js` fallback — no Python runtime and no native binary builds required.
 - **Automatic Workspace & Conversation Discovery**: Automatically discovers active conversations and child subagents across all your workspaces, highlighting your currently open VS Code workspace folder as primary and auto-inferring sensible subtitles, zones, accents, and descriptions.
 - **Real Local Token Analytics**: Parses real `input_tokens`, `output_tokens`, `cache_read_tokens`, turn counts, and active model names from local `transcript.jsonl` files with `(mtime, size)` caching and accurate `RUNNING ↔ IDLE` reconciliation.

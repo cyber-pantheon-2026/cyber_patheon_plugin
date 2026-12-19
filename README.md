@@ -11,7 +11,7 @@
 | Plugin | Directory | Description | Quick Install |
 | :--- | :--- | :--- | :--- |
 | **🐱 Cyber Pantheon Pet** | [`cyber_pantheon_pet/`](cyber_pantheon_pet/) | Interactive AI anime desktop pet (Hajimi / Claude-chan / Dragon-chan), tri-lingual voice reader (EN / 繁中 / 日本語), global persona rules, and Cosmic theme for Antigravity IDE & VS Code. | `bash cyber_pantheon_pet/install.sh` |
-| **🏢 Cyber Pantheon Office** | [`cyber_pantheon_office/`](cyber_pantheon_office/) | Live 2D pixel-art virtual office (`v2.4.0`) shipping as BOTH a **Universal Open VSX `.vsix` VS Code Extension** (zero Python, Linux/macOS/Windows, Demo Mode) and a **Google Antigravity MCP App** — featuring auto-discovered & user-editable department subtitles/descriptions, 2-layer department/subagent token analytics modals, direct Jump-to-Chat, swappable themes/decor, press-and-hold workspace dropdown, and EN / 繁中 / 日本語 UI. | `.vsix` / `bash cyber_pantheon_office/install.sh` |
+| **🏢 Cyber Pantheon Office** | [`cyber_pantheon_office/`](cyber_pantheon_office/) | Live 2D pixel-art virtual office (`v2.5.0`) shipping as BOTH a **Universal Open VSX `.vsix` VS Code Extension** (zero Python, Linux/macOS/Windows, Demo Mode) and a **Google Antigravity MCP App** — featuring strict real-model character mapping (`Gemini` with Neon/Carbon/Helium/Hydrogen hair variants, `Claude`, `ChatGPT`), dynamic N-row auto-sizing rooms with collapsible history, cozy afternoon-nap `zZz` idle animations, 2-layer token analytics modals, direct Jump-to-Chat, editable room descriptions, and EN / 繁中 / 日本語 UI. | `.vsix` / `bash cyber_pantheon_office/install.sh` |
 
 ---
 
@@ -36,7 +36,7 @@ Each plugin lives in its own top-level directory following the `root/<plugin_nam
 ```text
 cyber_patheon_plugin/
 ├── cyber_pantheon_pet/       # AI anime desktop pet, voice reader & Cosmic theme (Antigravity / VS Code)
-├── cyber_pantheon_office/    # Pixel Office Simulation v2.4.0 (Open VSX Universal .vsix + Antigravity MCP App)
+├── cyber_pantheon_office/    # Pixel Office Simulation v2.5.0 (Open VSX Universal .vsix + Antigravity MCP App)
 └── README.md
 ```
 

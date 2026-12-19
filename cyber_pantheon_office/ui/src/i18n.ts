@@ -36,6 +36,9 @@ export interface Dict {
   decos: Record<'plants' | 'coffee_bar' | 'cat_tree' | 'neon_sign' | 'bookshelves', string>;
   footActive: string;
   footTotal: string;
+  historyShow: string;
+  historyHide: string;
+  nappingStatus: string;
   tokShort: string;
   close: string;
   back: string;
@@ -164,6 +167,9 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: '執行中',
     footTotal: '總計',
+    historyShow: '歷史',
+    historyHide: '收合歷史',
+    nappingStatus: '午休中',
     tokShort: 'TOK',
     close: '關閉 ✕',
     back: '← 返回',
@@ -339,6 +345,9 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: 'ACTIVE',
     footTotal: 'TOTAL',
+    historyShow: 'HISTORY',
+    historyHide: 'HIDE HISTORY',
+    nappingStatus: 'NAPPING',
     tokShort: 'TOK',
     close: 'CLOSE ✕',
     back: '← Back',
@@ -514,6 +523,9 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: '稼働中',
     footTotal: '合計',
+    historyShow: '履歴',
+    historyHide: '履歴を隠す',
+    nappingStatus: 'お昼寝中',
     tokShort: 'TOK',
     close: '閉じる ✕',
     back: '← 戻る',

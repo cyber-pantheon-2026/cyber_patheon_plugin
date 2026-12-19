@@ -2,7 +2,7 @@
   "name": "cyber-pantheon-office",
   "displayName": "Cyber Pantheon Office — Pixel Office Simulation",
   "description": "Universal cross-platform 2D pixel-art virtual office for Antigravity IDE & VS Code. Watch your AI agents & subagents work, think, and idle in real time with Q-chibi pixel sprites, 2-layer token telemetry modals, direct Jump-to-Chat, editable room descriptions, swappable themes, and interactive Demo Mode — zero Python and zero native addons.",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "publisher": "cyber-pantheon-2026",
   "license": "MIT",
   "repository": {
