@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Cyber Pantheon Auto Clicker",
+  "short_name": "CP Clicker",
+  "version": "1.0.0",
+  "description": "Single-tab isolated auto clicker, Mouse/Keyboard/Dummy macro builder, Mouse+Keyboard (Down/Up) recorder with loop playback, custom hotkeys, and failure alerts.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Cyber Pantheon Auto Clicker",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "notifications"
+  ],
+  "commands": {
+    "toggle-autoclicker": {
+      "suggested_key": {
+        "default": "Alt+Shift+1",
+        "mac": "Alt+Shift+1"
+      },
+      "description": "Start or stop auto clicking / macro list on the active tab"
+    },
+    "toggle-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+2",
+        "mac": "Alt+Shift+2"
+      },
+      "description": "Start or stop recording mouse and keyboard actions on the active tab"
+    }
+  }
+}

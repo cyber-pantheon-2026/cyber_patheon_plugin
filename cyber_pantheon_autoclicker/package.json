@@ -1,0 +1,13 @@
+{
+  "name": "cyber-pantheon-autoclicker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chrome Manifest V3 Auto Clicker, Macro List Builder, and Mouse+Keyboard (Down/Up) Recorder with Loop Playback.",
+  "scripts": {
+    "test:unit": "node --test tests/schema.test.mjs",
+    "test:e2e": "uv run --with playwright==1.66.0 python tests/e2e_extension.py",
+    "test": "npm run test:unit && npm run test:e2e",
+    "package": "bash scripts/package.sh"
+  }
+}

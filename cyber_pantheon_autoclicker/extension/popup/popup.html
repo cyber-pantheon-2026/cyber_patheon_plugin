@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cyber Pantheon Auto Clicker</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-logo-wrap">
+          <img src="../icons/icon48.png" alt="Cyber Pantheon Gemini Logo" class="brand-logo" width="34" height="34" />
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Auto Clicker</h1>
+          <div class="status-line">
+            <span class="status-dot" id="statusDot"></span>
+            <span class="status-text" id="statusText">Ready</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a
+          class="brand-pill"
+          id="brandLink"
+          href="https://github.com/cyber-pantheon-2026/cyber_patheon_plugin"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Cyber Pantheon Plugins on GitHub"
+        >
+          <span>Cyber Pantheon</span>
+          <span class="pill-arrow">↗</span>
+        </a>
+        <button type="button" class="icon-btn" id="settingsToggle" title="Settings &amp; Custom Hotkeys" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Tabs -->
+    <nav class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="clicker" role="tab" aria-selected="true">
+        Auto clicker
+      </button>
+      <button type="button" class="tab-btn" data-tab="recorder" role="tab" aria-selected="false">
+        Record &amp; playback
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">
+        Settings
+      </button>
+    </nav>
+
+    <!-- Persistent Failure Alert Card -->
+    <div class="alert-card hidden" id="alertCard" role="alert">
+      <div class="alert-body">
+        <div class="alert-title" id="alertTitle">Execution interrupted</div>
+        <div class="alert-msg" id="alertMsg"></div>
+        <div class="alert-hint hidden" id="alertHint"></div>
+      </div>
+      <button type="button" class="alert-close" id="alertDismissBtn" title="Dismiss alert and clear badge" aria-label="Dismiss alert">×</button>
+    </div>
+
+    <!-- Background Single-Tab Isolated Session Banner -->
+    <div class="bg-session hidden" id="bgSessionBar">
+      <span class="bg-session-text" id="bgSessionText">Running isolated on another tab</span>
+      <button type="button" class="bg-stop-btn" id="bgSessionStopBtn">Stop</button>
+    </div>
+
+    <!-- Scrollable Body -->
+    <main class="content">
+      <!-- ==================== TAB 1: AUTO CLICKER ==================== -->
+      <section class="panel" id="panelClicker">
+        <!-- Card 1: Click Interval (Mouse / Fixed mode) -->
+        <div class="card" id="cardInterval">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path d="M12 9v4l2.5 1.5M9 2h6"></path>
+              </svg>
+              <span>Click interval</span>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-interval-mode="fixed">Fixed</button>
+              <button type="button" class="seg-btn" data-interval-mode="random">Random</button>
+            </div>
+          </div>
+
+          <div class="interval-inputs hidden" id="intervalFixedRow">
+            <div class="input-unit">
+              <input type="number" id="fixedIntervalInput" min="0.01" step="0.05" value="0.1" aria-label="Fixed click interval" />
+              <button type="button" class="unit-toggle" data-toggle-unit title="Switch between seconds (s) and milliseconds (ms)">s</button>
+            </div>
+          </div>
+
+          <div class="interval-inputs" id="intervalRandomRow">
+            <div class="input-unit">
+              <input type="number" id="randomMinInput" min="0.01" step="0.05" value="0.1" aria-label="Minimum random interval" />
+              <button type="button" class="unit-toggle" data-toggle-unit title="Switch between seconds (s) and milliseconds (ms)">s</button>
+            </div>
+            <span class="range-to">to</span>
+            <div class="input-unit">
+              <input type="number" id="randomMaxInput" min="0.01" step="0.05" value="0.5" aria-label="Maximum random interval" />
+              <button type="button" class="unit-toggle" data-toggle-unit title="Switch between seconds (s) and milliseconds (ms)">s</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Click Button & Type (Mouse / Fixed mode) -->
+        <div class="card" id="cardClick">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+                <path d="M12 7v4"></path>
+              </svg>
+              <span>Click</span>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-click-button="left">Left</button>
+              <button type="button" class="seg-btn" data-click-button="middle">Middle</button>
+              <button type="button" class="seg-btn" data-click-button="right">Right</button>
+            </div>
+          </div>
+          <div class="card-row sub-row">
+            <span class="sub-label">Click type</span>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-click-type="single">Single</button>
+              <button type="button" class="seg-btn" data-click-type="double">Double</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Repeat -->
+        <div class="card">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 2l4 4-4 4"></path>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                <path d="M7 22l-4-4 4-4"></path>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+              </svg>
+              <span>Repeat</span>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-repeat-mode="until_stopped">Until stopped</button>
+              <button type="button" class="seg-btn" data-repeat-mode="times">Times</button>
+            </div>
+          </div>
+          <div class="repeat-extra hidden" id="repeatTimesRow">
+            <span class="sub-label">Repeat count</span>
+            <div class="input-unit compact">
+              <input type="number" id="repeatTimesInput" min="1" max="1000000" step="1" value="10" aria-label="Repeat times" />
+              <span class="unit-static">×</span>
+            </div>
+          </div>
+          <div class="repeat-extra hidden" id="macroCycleDelayRow">
+            <span class="sub-label">Cycle gap</span>
+            <div class="input-unit compact">
+              <input type="number" id="macroCycleDelayInput" min="0" max="600000" step="50" value="0" aria-label="Delay between macro cycles" />
+              <span class="unit-static">ms</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Position / Mode (Mouse | Fixed point | List) -->
+        <div class="card">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="7"></circle>
+                <circle cx="12" cy="12" r="2"></circle>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+              </svg>
+              <span>Position</span>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-position-mode="mouse">Mouse</button>
+              <button type="button" class="seg-btn" data-position-mode="fixed">Fixed point</button>
+              <button type="button" class="seg-btn" data-position-mode="list">List</button>
+            </div>
+          </div>
+
+          <!-- Mode A: Mouse -->
+          <div class="pos-pane" id="posMousePane">
+            <p class="hint-text">Clicks at your current mouse cursor position on this tab only (isolated from other tabs &amp; windows).</p>
+          </div>
+
+          <!-- Mode B: Fixed Point -->
+          <div class="pos-pane hidden" id="posFixedPane">
+            <div class="coord-row">
+              <div class="coord-box">
+                <span class="coord-axis">X</span>
+                <input type="number" id="fixedXInput" min="0" max="100000" step="1" value="0" aria-label="Fixed X coordinate" />
+              </div>
+              <div class="coord-box">
+                <span class="coord-axis">Y</span>
+                <input type="number" id="fixedYInput" min="0" max="100000" step="1" value="0" aria-label="Fixed Y coordinate" />
+              </div>
+              <button type="button" class="pick-btn" id="pickFixedBtn">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="6"></circle>
+                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+                </svg>
+                <span>Pick on page</span>
+              </button>
+            </div>
+            <p class="hint-text" id="pickedDomainHint">Click "Pick on page" to select coordinates visually.</p>
+          </div>
+
+          <!-- Mode C: Macro List -->
+          <div class="pos-pane hidden" id="posListPane">
+            <div class="preset-bar">
+              <select id="presetSelect" class="preset-select" aria-label="Macro preset"></select>
+              <button type="button" class="mini-btn" id="presetNewBtn" title="New macro preset">+</button>
+              <button type="button" class="mini-btn" id="presetRenameBtn" title="Rename macro preset">✎</button>
+              <button type="button" class="mini-btn danger" id="presetDeleteBtn" title="Delete macro preset">🗑</button>
+            </div>
+
+            <div class="macro-add-bar">
+              <button type="button" class="add-step-btn mouse" data-add-step="mouse">+ Mouse</button>
+              <button type="button" class="add-step-btn keyboard" data-add-step="keyboard">+ Keyboard</button>
+              <button type="button" class="add-step-btn dummy" data-add-step="dummy">+ Dummy</button>
+              <button type="button" class="add-step-btn ghost" id="loadExampleMacroBtn" title="Load example: Mouse 100ms -> Dummy 100ms -> Keyboard Y 100ms">Example</button>
+            </div>
+
+            <div class="macro-list" id="macroList"></div>
+          </div>
+        </div>
+
+        <!-- Visual Effects Toggle -->
+        <label class="toggle-row">
+          <span class="toggle-text">Show click effects on the page</span>
+          <input type="checkbox" id="showEffectsToggle" class="switch-input" checked />
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </label>
+      </section>
+
+      <!-- ==================== TAB 2: RECORD & PLAYBACK ==================== -->
+      <section class="panel hidden" id="panelRecorder">
+        <div class="card hero-card">
+          <div class="rec-badge">
+            <span class="rec-dot"></span>
+          </div>
+          <h2 class="hero-title">Record a routine once, replay it anytime</h2>
+          <p class="hero-desc">
+            Records mouse moves, clicks, scrolling &amp; keyboard (Down/Up) on this tab only.
+            Stop with the on-page Stop button or <kbd class="inline-kbd" id="heroRecordKbd">F7</kbd>.
+          </p>
+          <div class="rec-chips">
+            <button type="button" class="chip active" data-rec-opt="mouseMove">Moves</button>
+            <button type="button" class="chip active" data-rec-opt="mouseClick">Clicks</button>
+            <button type="button" class="chip active" data-rec-opt="wheel">Scroll</button>
+            <button type="button" class="chip active" data-rec-opt="keyboard">Keyboard ↓/↑</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <span class="card-label-plain">Recordings</span>
+            <div class="seg-group speed-group">
+              <button type="button" class="seg-btn" data-speed="0.5">0.5×</button>
+              <button type="button" class="seg-btn" data-speed="1">1×</button>
+              <button type="button" class="seg-btn" data-speed="2">2×</button>
+              <button type="button" class="seg-btn" data-speed="4">4×</button>
+            </div>
+          </div>
+
+          <div class="loop-bar">
+            <span class="sub-label">Loop</span>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" data-loop-mode="once">Once</button>
+              <button type="button" class="seg-btn" data-loop-mode="times">Times</button>
+              <button type="button" class="seg-btn" data-loop-mode="infinite">Until stopped</button>
+            </div>
+          </div>
+
+          <div class="loop-extra hidden" id="loopExtraRow">
+            <div class="loop-field hidden" id="loopTimesField">
+              <span class="sub-label">Count</span>
+              <div class="input-unit compact">
+                <input type="number" id="loopTimesInput" min="1" max="100000" step="1" value="3" aria-label="Playback loop count" />
+                <span class="unit-static">×</span>
+              </div>
+            </div>
+            <div class="loop-field">
+              <span class="sub-label">Loop gap</span>
+              <div class="input-unit compact">
+                <input type="number" id="loopDelayInput" min="0" max="600000" step="50" value="200" aria-label="Delay between playback loops" />
+                <span class="unit-static">ms</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="recordings-list" id="recordingsList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SETTINGS ==================== -->
+      <section class="panel hidden" id="panelSettings">
+        <!-- Custom Start/Stop Hotkeys Card -->
+        <div class="card">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"></path>
+              </svg>
+              <span>Custom Start / Stop Hotkeys</span>
+            </div>
+            <button type="button" class="link-btn compact-link" id="resetHotkeysBtn">Reset</button>
+          </div>
+
+          <div class="hotkey-row">
+            <span class="sub-label">Start / Stop clicker</span>
+            <div class="hotkey-controls">
+              <button type="button" class="hotkey-input-btn" id="hotkeyClickerBtn" data-hotkey-slot="toggleClicker">F6</button>
+              <button type="button" class="mini-btn" id="clearHotkeyClickerBtn" title="Clear custom hotkey">×</button>
+            </div>
+          </div>
+
+          <div class="hotkey-row">
+            <span class="sub-label">Start / Stop recording</span>
+            <div class="hotkey-controls">
+              <button type="button" class="hotkey-input-btn" id="hotkeyRecordBtn" data-hotkey-slot="toggleRecording">F7</button>
+              <button type="button" class="mini-btn" id="clearHotkeyRecordBtn" title="Clear custom hotkey">×</button>
+            </div>
+          </div>
+
+          <label class="toggle-row compact">
+            <span class="toggle-text">Disable single-key hotkeys while typing</span>
+            <input type="checkbox" id="disableSingleKeyToggle" class="switch-input" checked />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+
+          <p class="hint-text">
+            Click a hotkey box and press any single key (e.g. F6, F8) or combo (e.g. Alt+Q, Ctrl+Shift+X).
+            In-page hotkeys work on any activated tab without broad permissions.
+          </p>
+
+          <button type="button" class="secondary-btn" id="openChromeShortcutsBtn">
+            Open Chrome Global Shortcuts (Alt+Shift+1 / 2) ↗
+          </button>
+        </div>
+
+        <!-- Isolation & Failure Alerts Card -->
+        <div class="card">
+          <div class="card-row">
+            <div class="card-label">
+              <svg class="label-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span>Isolation &amp; Failure Alerts</span>
+            </div>
+          </div>
+
+          <div class="isolation-pill">
+            <span class="iso-dot"></span>
+            <span>Strict single-tab isolation active — never steals focus or affects typing in other tabs/windows.</span>
+          </div>
+
+          <label class="toggle-row compact">
+            <span class="toggle-text">Desktop notification on failure / interrupt</span>
+            <input type="checkbox" id="notifyFailureToggle" class="switch-input" checked />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+
+          <label class="toggle-row compact">
+            <span class="toggle-text">On-page error toast alerts</span>
+            <input type="checkbox" id="showErrorToastToggle" class="switch-input" checked />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="settings-footer-actions">
+          <button type="button" class="secondary-btn danger-outline" id="resetAllSettingsBtn">
+            Reset all settings to defaults
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Primary CTA + Shortcuts Footer -->
+    <footer class="footer">
+      <button type="button" class="cta-btn" id="primaryCtaBtn">Start clicking</button>
+      <div class="shortcuts-bar">
+        <div class="shortcut-item">
+          <span class="shortcut-label">Start/stop</span>
+          <kbd id="shortcutToggleKbd" title="Global Chrome shortcut: Alt+Shift+1">F6</kbd>
+        </div>
+        <div class="shortcut-item">
+          <span class="shortcut-label">Record</span>
+          <kbd id="shortcutRecordKbd" title="Global Chrome shortcut: Alt+Shift+2">F7</kbd>
+        </div>
+        <button type="button" class="link-btn" id="changeShortcutsBtn">Change</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

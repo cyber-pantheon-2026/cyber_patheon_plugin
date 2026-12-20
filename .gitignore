@@ -7,3 +7,4 @@ __pycache__/
 
 # Auto-generated build artifacts
 cyber_pantheon_office/ui/src/generated_assets.ts
+cyber_pantheon_autoclicker/dist/
