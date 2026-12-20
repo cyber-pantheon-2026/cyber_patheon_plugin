@@ -26,7 +26,7 @@ Ready-to-paste metadata, permission justifications, and asset paths for submitti
 `Cyber Pantheon 自動連點器 & 巨集錄製工具`
 
 ### Short Summary (≤ 132 chars)
-- **EN (128 chars):** `Single-tab isolated auto clicker, Mouse/Keyboard/Dummy macro builder, and mouse + keyboard (Down/Up) recorder with loop replay.`
+- **EN (124 chars):** `Single-tab auto clicker, Mouse/Keyboard/Dummy macro builder, and Mouse+Keyboard (Down/Up) loop recorder with custom hotkeys.`
 - **繁中 (62 字):** `單分頁嚴格隔離的自動連點器、滑鼠／鍵盤／等待巨集清單，以及支援按住放開時間戳與無限循環重播的動作錄製工具。`
 
 ### Detailed Description (English)

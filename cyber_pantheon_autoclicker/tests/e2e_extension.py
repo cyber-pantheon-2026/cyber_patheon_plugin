@@ -325,7 +325,10 @@ def main():
         f"Unexpected production permissions: {prod_manifest.get('permissions')}"
     )
     assert "host_permissions" not in prod_manifest, "Production manifest must NOT declare host_permissions!"
-    print("[OK] Verified production manifest minimal permissions:", prod_manifest["permissions"])
+    assert len(prod_manifest.get("description", "")) <= 132, (
+        f"Manifest description exceeds Chrome Web Store 132-char limit: {len(prod_manifest.get('description', ''))}"
+    )
+    print("[OK] Verified production manifest minimal permissions & CWS limits:", prod_manifest["permissions"])
 
     httpd, port = start_local_server()
     base_url = f"http://127.0.0.1:{port}/playground"

@@ -3,7 +3,7 @@
   "name": "Cyber Pantheon Auto Clicker",
   "short_name": "CP Clicker",
   "version": "1.0.0",
-  "description": "Single-tab isolated auto clicker, Mouse/Keyboard/Dummy macro builder, Mouse+Keyboard (Down/Up) recorder with loop playback, custom hotkeys, and failure alerts.",
+  "description": "Single-tab auto clicker, Mouse/Keyboard/Dummy macro builder, and Mouse+Keyboard (Down/Up) loop recorder with custom hotkeys.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
