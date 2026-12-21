@@ -1,14 +1,14 @@
 /**
  * Background Service Worker for Cyber Pantheon Auto Clicker (Manifest V3).
  *
- * Key Guarantees:
+ * Key Guarantees (v1.0.1):
  * 1. Minimal permissions: activeTab + scripting + storage + notifications (NO <all_urls>!)
- * 2. Strict Single-Tab Isolation: Every running/playing/recording session is locked to its
- *    exact targetTabId; NEVER calls windows.update or tabs.update to steal user focus.
- * 3. Health Monitor & Failure Alerts: Detects restricted pages, closed/navigated target tabs,
- *    disconnected content scripts, empty macros, out-of-bounds coordinates, and consecutive
- *    dispatch errors — immediately raising Chrome system notifications + red "!" badge +
- *    persistent Popup alert card + on-page error toast (if tab still alive).
+ * 2. MV3 Service Worker Sleep-Safe Toggle: Persists activeSession & tabStates into
+ *    chrome.storage.session AND always probes the target tab's live content script
+ *    state (CPAC_PING) before toggling — guaranteeing Start/Stop never gets stuck
+ *    in "always start" even after a Service Worker restart.
+ * 3. Strict Single-Tab Isolation: Locked to targetTabId; never steals window/tab focus.
+ * 4. Health Monitor & Failure Alerts: Desktop notification + red "!" badge + Popup alert card.
  */
 
 import {
@@ -20,12 +20,16 @@ import {
   summarizeRecordingEvents
 } from './shared/schema.js';
 
+const SESSION_KEYS = {
+  ACTIVE_SESSION: 'cpac_session_active_v1',
+  TAB_STATES: 'cpac_session_tab_states_v1'
+};
+
+/** In-memory mirrors hydrated from chrome.storage.session on every wake */
 /** @type {Map<number, { mode: string, detail?: string, recordingId?: string|null, loopProgress?: string, domain?: string, lastHeartbeat?: number }>} */
 const tabStates = new Map();
-
-/** Tracks the active locked tab session for strict single-tab isolation */
-let activeSession = null; // { tabId, mode, domain, detail, startedAt, lastHeartbeat }
-
+let activeSession = null; // { tabId, mode, domain, detail, recordingId, loopProgress, startedAt, lastHeartbeat }
+let sessionHydrated = false;
 let healthTimer = null;
 
 const BADGE_STYLE = {
@@ -36,6 +40,53 @@ const BADGE_STYLE = {
   picking: { text: 'PICK', color: '#f59e0b' },
   error: { text: '!', color: '#dc2626' }
 };
+
+// =========================================================================
+// MV3 Service Worker Sleep-Safe Session Persistence (chrome.storage.session)
+// =========================================================================
+async function hydrateSessionState() {
+  if (sessionHydrated) return;
+  sessionHydrated = true;
+  if (!chrome.storage?.session) return;
+  try {
+    const data = await chrome.storage.session.get([
+      SESSION_KEYS.ACTIVE_SESSION,
+      SESSION_KEYS.TAB_STATES
+    ]);
+    activeSession = data[SESSION_KEYS.ACTIVE_SESSION] || null;
+    const savedMap = data[SESSION_KEYS.TAB_STATES];
+    if (savedMap && typeof savedMap === 'object') {
+      tabStates.clear();
+      for (const [k, v] of Object.entries(savedMap)) {
+        const id = Number(k);
+        if (Number.isFinite(id) && v && typeof v === 'object') {
+          tabStates.set(id, v);
+        }
+      }
+    }
+    if (activeSession) ensureHealthMonitor();
+  } catch {
+    // Fallback to in-memory only if session storage unavailable
+  }
+}
+
+async function persistSessionState() {
+  if (!chrome.storage?.session) return;
+  try {
+    const serialized = {};
+    for (const [k, v] of tabStates.entries()) {
+      if (v && v.mode && v.mode !== 'idle') {
+        serialized[String(k)] = v;
+      }
+    }
+    await chrome.storage.session.set({
+      [SESSION_KEYS.ACTIVE_SESSION]: activeSession,
+      [SESSION_KEYS.TAB_STATES]: serialized
+    });
+  } catch {
+    // Ignore transient storage errors
+  }
+}
 
 async function getSettings() {
   const data = await chrome.storage.local.get(STORAGE_KEYS.SETTINGS);
@@ -60,7 +111,6 @@ async function getLastAlert() {
 
 async function clearLastAlert() {
   await chrome.storage.local.remove(STORAGE_KEYS.LAST_ALERT);
-  // Restore global badge cleanly
   try {
     await chrome.action.setBadgeText({ text: '' });
   } catch {
@@ -105,6 +155,23 @@ function extractDomain(url) {
   }
 }
 
+/**
+ * Probes live state directly from a tab's content script (source of truth!).
+ * Returns null if content script is not injected or unreachable.
+ */
+async function probeTabLiveState(tabId) {
+  if (!Number.isFinite(tabId)) return null;
+  try {
+    const res = await chrome.tabs.sendMessage(tabId, { type: 'CPAC_PING' });
+    if (res && res.ok && res.state) {
+      return res.state;
+    }
+  } catch {
+    // Not injected or unreachable
+  }
+  return null;
+}
+
 // =========================================================================
 // Unified Failure Alert System (Notification + Red "!" Badge + Popup + Toast)
 // =========================================================================
@@ -122,13 +189,11 @@ async function raiseFailureAlert({ code, title, message, hint = '', tabId = null
 
   await chrome.storage.local.set({ [STORAGE_KEYS.LAST_ALERT]: alertObj });
 
-  // 1. Set global red "!" badge (and on target tab if still open)
   await setTabBadge(null, 'error');
   if (typeof tabId === 'number') {
     await setTabBadge(tabId, 'error');
   }
 
-  // 2. Desktop notification (if enabled in Settings)
   if (settings.notifyOnFailure && chrome.notifications?.create) {
     try {
       const body = hint ? `${message}\n${hint}` : message;
@@ -140,11 +205,10 @@ async function raiseFailureAlert({ code, title, message, hint = '', tabId = null
         priority: 2
       });
     } catch {
-      // Notifications may be muted at OS level; badge + Popup banner still surface the alert
+      // OS notifications may be muted
     }
   }
 
-  // 3. On-page error toast if target tab is still alive
   if (settings.showErrorToast && typeof tabId === 'number') {
     chrome.tabs
       .sendMessage(tabId, {
@@ -155,7 +219,6 @@ async function raiseFailureAlert({ code, title, message, hint = '', tabId = null
       .catch(() => {});
   }
 
-  // 4. Broadcast alert to open Popup
   chrome.runtime.sendMessage({ type: 'CPAC_ALERT_UPDATED', alert: alertObj }).catch(() => {});
   return alertObj;
 }
@@ -166,6 +229,7 @@ async function raiseFailureAlert({ code, title, message, hint = '', tabId = null
 function ensureHealthMonitor() {
   if (healthTimer) return;
   healthTimer = setInterval(async () => {
+    await hydrateSessionState();
     if (!activeSession) {
       clearInterval(healthTimer);
       healthTimer = null;
@@ -174,35 +238,38 @@ function ensureHealthMonitor() {
 
     const session = activeSession;
     const elapsedSinceBeat = Date.now() - (session.lastHeartbeat || session.startedAt);
-    // Only probe if heartbeat is overdue (> 6s)
     if (elapsedSinceBeat < 6000) return;
 
-    try {
-      const live = await chrome.tabs.sendMessage(session.tabId, { type: 'CPAC_PING' });
-      if (live && live.ok && live.state && live.state.mode !== 'idle') {
-        session.lastHeartbeat = Date.now();
-        return;
-      }
-      // Content script reports idle unexpectedly
+    const live = await probeTabLiveState(session.tabId);
+    if (live && live.mode !== 'idle') {
+      session.lastHeartbeat = Date.now();
+      await persistSessionState();
+      return;
+    }
+
+    if (live && live.mode === 'idle') {
       activeSession = null;
       tabStates.set(session.tabId, { mode: 'idle' });
       await setTabBadge(session.tabId, 'idle');
-    } catch {
-      // Content script became unresponsive or disconnected!
-      activeSession = null;
-      tabStates.delete(session.tabId);
-      await raiseFailureAlert({
-        code: 'SCRIPT_DISCONNECTED',
-        title: 'Connection lost / 目標分頁斷線',
-        message: `Lost connection to target tab (${session.domain || 'page'}). Execution was stopped safely.`,
-        hint: 'Reopen the tab or reload the page, then start again.',
-        tabId: session.tabId
-      });
+      await persistSessionState();
+      return;
     }
+
+    // Content script became unresponsive or disconnected
+    activeSession = null;
+    tabStates.delete(session.tabId);
+    await persistSessionState();
+    await raiseFailureAlert({
+      code: 'SCRIPT_DISCONNECTED',
+      title: 'Connection lost / 目標分頁斷線',
+      message: `Lost connection to target tab (${session.domain || 'page'}). Execution was stopped safely.`,
+      hint: 'Reopen the tab or reload the page, then start again.',
+      tabId: session.tabId
+    });
   }, 3000);
 }
 
-function syncActiveSession(tabId, state, domain = '') {
+async function syncActiveSession(tabId, state, domain = '') {
   if (state.mode === 'running' || state.mode === 'playing' || state.mode === 'recording') {
     activeSession = {
       tabId,
@@ -218,6 +285,7 @@ function syncActiveSession(tabId, state, domain = '') {
   } else if (activeSession && activeSession.tabId === tabId) {
     activeSession = null;
   }
+  await persistSessionState();
 }
 
 /**
@@ -238,7 +306,6 @@ async function sendToTab(tabId, message, tabUrl, options = { notifyOnError: true
   try {
     return await chrome.tabs.sendMessage(tabId, message);
   } catch {
-    // Inject content/content.js on demand via activeTab + scripting
     try {
       await chrome.scripting.executeScript({
         target: { tabId },
@@ -272,8 +339,104 @@ async function sendToTab(tabId, message, tabUrl, options = { notifyOnError: true
 }
 
 /**
- * Saves a newly captured recording to chrome.storage.local.
+ * Authoritative Toggle for Auto Clicker / Macro / Playback (Sleep-Safe!).
+ * Always checks live content.js state AND persisted chrome.storage.session first:
+ * if ANYTHING is running or playing, unconditionally STOPS first!
  */
+async function handleToggleClicker(tab, settingsOverride = null) {
+  await hydrateSessionState();
+  if (!tab?.id) return { ok: false, error: 'No active browser tab found.' };
+
+  const settings = settingsOverride ? sanitizeSettings(settingsOverride) : await getSettings();
+
+  // 1. Live-probe the current tab's content script (source of truth!)
+  const liveCurrent = await probeTabLiveState(tab.id);
+  const cachedCurrent = tabStates.get(tab.id);
+  const currentMode = liveCurrent?.mode || cachedCurrent?.mode || 'idle';
+
+  if (currentMode === 'running' || currentMode === 'playing' || currentMode === 'picking') {
+    const res = await sendToTab(tab.id, { type: 'CPAC_STOP_ALL' }, null, { notifyOnError: false });
+    tabStates.set(tab.id, { mode: 'idle' });
+    if (activeSession?.tabId === tab.id) activeSession = null;
+    await setTabBadge(tab.id, 'idle');
+    await persistSessionState();
+    return res || { ok: true, state: { mode: 'idle' } };
+  }
+
+  // 2. Also check if another isolated tab is actively running in session storage
+  if (activeSession && activeSession.tabId !== tab.id && (activeSession.mode === 'running' || activeSession.mode === 'playing')) {
+    const bgLive = await probeTabLiveState(activeSession.tabId);
+    if (bgLive && (bgLive.mode === 'running' || bgLive.mode === 'playing')) {
+      await sendToTab(activeSession.tabId, { type: 'CPAC_STOP_ALL' }, null, { notifyOnError: false });
+      tabStates.set(activeSession.tabId, { mode: 'idle' });
+      await setTabBadge(activeSession.tabId, 'idle');
+      activeSession = null;
+      await persistSessionState();
+      return { ok: true, stoppedBackground: true, state: { mode: 'idle' } };
+    }
+    // Stale background session -> clear it before starting on active tab
+    activeSession = null;
+    await persistSessionState();
+  }
+
+  // 3. Not running anywhere -> delegate atomic toggle to content script
+  await clearLastAlert();
+  const res = await sendToTab(
+    tab.id,
+    { type: 'CPAC_TOGGLE_CLICKER', settings, targetTabId: tab.id },
+    tab.url,
+    { notifyOnError: true }
+  );
+  if (res && !res.ok && res.failure) {
+    const alertObj = await raiseFailureAlert({ ...res.failure, tabId: tab.id });
+    return { ...res, alert: alertObj };
+  }
+  return res || { ok: false, error: 'No response from page.' };
+}
+
+/**
+ * Authoritative Toggle for Recording (Sleep-Safe!).
+ * Always checks live content.js state AND persisted session first.
+ */
+async function handleToggleRecording(tab, optionsOverride = null) {
+  await hydrateSessionState();
+  if (!tab?.id) return { ok: false, error: 'No active browser tab found.' };
+
+  const settings = await getSettings();
+  const recOpts = optionsOverride || settings.recordOptions;
+
+  const liveCurrent = await probeTabLiveState(tab.id);
+  const cachedCurrent = tabStates.get(tab.id);
+  const currentMode = liveCurrent?.mode || cachedCurrent?.mode || 'idle';
+
+  if (currentMode === 'recording') {
+    const res = await sendToTab(tab.id, { type: 'CPAC_STOP_RECORDING', save: true }, null, { notifyOnError: false });
+    tabStates.set(tab.id, { mode: 'idle' });
+    if (activeSession?.tabId === tab.id) activeSession = null;
+    await setTabBadge(tab.id, 'idle');
+    await persistSessionState();
+    return res || { ok: true, state: { mode: 'idle' } };
+  }
+
+  if (activeSession && activeSession.tabId !== tab.id && activeSession.mode === 'recording') {
+    await sendToTab(activeSession.tabId, { type: 'CPAC_STOP_RECORDING', save: true }, null, { notifyOnError: false });
+    tabStates.set(activeSession.tabId, { mode: 'idle' });
+    await setTabBadge(activeSession.tabId, 'idle');
+    activeSession = null;
+    await persistSessionState();
+    return { ok: true, stoppedBackground: true, state: { mode: 'idle' } };
+  }
+
+  await clearLastAlert();
+  const res = await sendToTab(
+    tab.id,
+    { type: 'CPAC_TOGGLE_RECORDING', options: recOpts, targetTabId: tab.id },
+    tab.url,
+    { notifyOnError: true }
+  );
+  return res || { ok: false, error: 'No response from page.' };
+}
+
 async function appendRecording(payload) {
   const events = Array.isArray(payload.events) ? payload.events : [];
   if (events.length === 0) return null;
@@ -304,9 +467,6 @@ async function appendRecording(payload) {
   return rec;
 }
 
-/**
- * Persists a coordinate picked on page either into Fixed Point or into a specific Macro Step.
- */
 async function applyPickedPoint(payload) {
   const settings = await getSettings();
   const x = Math.round(Number(payload.x) || 0);
@@ -337,42 +497,14 @@ async function applyPickedPoint(payload) {
 // Global Chrome Shortcuts (Alt+Shift+1, Alt+Shift+2)
 // =========================================================================
 chrome.commands.onCommand.addListener(async (command) => {
+  await hydrateSessionState();
   const tab = await getActiveTab();
   if (!tab?.id) return;
 
-  const settings = await getSettings();
-  const current = tabStates.get(tab.id)?.mode || 'idle';
-
   if (command === 'toggle-autoclicker') {
-    if (current === 'running' || current === 'playing') {
-      await sendToTab(tab.id, { type: 'CPAC_STOP_ALL' }, tab.url, { notifyOnError: false });
-    } else if (activeSession && activeSession.tabId !== tab.id && (activeSession.mode === 'running' || activeSession.mode === 'playing')) {
-      // Strict single-tab isolation: stop background session cleanly if user hits stop
-      await sendToTab(activeSession.tabId, { type: 'CPAC_STOP_ALL' }, null, { notifyOnError: false });
-    } else {
-      await clearLastAlert();
-      const res = await sendToTab(
-        tab.id,
-        { type: 'CPAC_START_CLICKER', settings, targetTabId: tab.id },
-        tab.url,
-        { notifyOnError: true }
-      );
-      if (res && !res.ok && res.failure) {
-        await raiseFailureAlert({ ...res.failure, tabId: tab.id });
-      }
-    }
+    await handleToggleClicker(tab);
   } else if (command === 'toggle-recording') {
-    if (current === 'recording') {
-      await sendToTab(tab.id, { type: 'CPAC_STOP_RECORDING', save: true }, tab.url, { notifyOnError: false });
-    } else {
-      await clearLastAlert();
-      await sendToTab(
-        tab.id,
-        { type: 'CPAC_START_RECORDING', options: settings.recordOptions, targetTabId: tab.id },
-        tab.url,
-        { notifyOnError: true }
-      );
-    }
+    await handleToggleRecording(tab);
   }
 });
 
@@ -380,11 +512,13 @@ chrome.commands.onCommand.addListener(async (command) => {
 // Tab Lifecycle Monitoring (Detect Closed / Navigated Running Tabs!)
 // =========================================================================
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  await hydrateSessionState();
   const prev = tabStates.get(tabId);
   tabStates.delete(tabId);
   if (activeSession && activeSession.tabId === tabId) {
     const domain = activeSession.domain || prev?.domain || 'target tab';
     activeSession = null;
+    await persistSessionState();
     await raiseFailureAlert({
       code: 'TAB_CLOSED',
       title: 'Target tab closed / 目標分頁已關閉',
@@ -392,11 +526,14 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
       hint: 'Open a new tab and start again when ready.',
       tabId: null
     });
+  } else {
+    await persistSessionState();
   }
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
   if (changeInfo.status === 'loading') {
+    await hydrateSessionState();
     const prev = tabStates.get(tabId);
     const wasActive =
       (activeSession && activeSession.tabId === tabId) ||
@@ -405,6 +542,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
     if (wasActive) {
       const domain = activeSession?.domain || prev?.domain || 'page';
       if (activeSession?.tabId === tabId) activeSession = null;
+      await persistSessionState();
       await raiseFailureAlert({
         code: 'TAB_NAVIGATED',
         title: 'Target tab navigated / 目標分頁已跳轉或重整',
@@ -414,6 +552,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
       });
     } else {
       await setTabBadge(tabId, 'idle');
+      await persistSessionState();
     }
   }
 });
@@ -425,6 +564,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg.type !== 'string') return false;
 
   (async () => {
+    await hydrateSessionState();
+
     // 1. State updates pushed from Content Script
     if (msg.type === 'CPAC_STATE_UPDATE' && sender.tab?.id) {
       const tabId = sender.tab.id;
@@ -438,10 +579,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         lastHeartbeat: Date.now()
       };
       tabStates.set(tabId, state);
-      syncActiveSession(tabId, state, domain);
+      await syncActiveSession(tabId, state, domain);
       await setTabBadge(tabId, state.mode);
       if (state.mode !== 'idle') {
-        // Clear any stale global error badge once running cleanly
         await chrome.action.setBadgeText({ text: '' }).catch(() => {});
       }
       chrome.runtime
@@ -463,16 +603,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       const st = tabStates.get(sender.tab.id);
       if (st) st.lastHeartbeat = Date.now();
+      await persistSessionState();
       sendResponse({ ok: true });
       return;
     }
 
-    // 3. Runtime failure reported by Content Script (e.g., consecutive dispatch errors / out-of-bounds)
+    // 3. Runtime failure reported by Content Script
     if (msg.type === 'CPAC_RUNTIME_FAILURE') {
       const tabId = sender.tab?.id ?? null;
       if (tabId !== null) {
         tabStates.set(tabId, { mode: 'idle' });
         if (activeSession && activeSession.tabId === tabId) activeSession = null;
+        await persistSessionState();
       }
       const alertObj = await raiseFailureAlert({
         code: msg.failure?.code || 'DISPATCH_FAILED',
@@ -491,6 +633,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (sender.tab?.id) {
         tabStates.set(sender.tab.id, { mode: 'idle' });
         await setTabBadge(sender.tab.id, 'idle');
+        await persistSessionState();
       }
       chrome.runtime.sendMessage({ type: 'CPAC_SETTINGS_UPDATED', settings: updated }).catch(() => {});
       sendResponse({ ok: true });
@@ -504,14 +647,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         tabStates.set(sender.tab.id, { mode: 'idle' });
         if (activeSession && activeSession.tabId === sender.tab.id) activeSession = null;
         await setTabBadge(sender.tab.id, 'idle');
+        await persistSessionState();
       }
       chrome.runtime.sendMessage({ type: 'CPAC_RECORDINGS_UPDATED', recording: rec }).catch(() => {});
       sendResponse({ ok: true, recording: rec });
       return;
     }
 
-    // 6. Popup queries active tab status + active background session + lastAlert
-    //    Also gently arms the content script on injectable pages so custom in-page hotkeys (e.g., F6) work right away!
+    // 6. Popup queries active tab live state + background session + lastAlert
     if (msg.type === 'CPAC_POPUP_GET_STATUS') {
       const tab = await getActiveTab();
       const lastAlert = await getLastAlert();
@@ -534,25 +677,36 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       let state = tabStates.get(tab.id) || { mode: 'idle' };
 
       if (injectable) {
-        try {
-          const live = await chrome.tabs.sendMessage(tab.id, { type: 'CPAC_PING' });
-          if (live && live.ok && live.state) {
-            state = live.state;
-            tabStates.set(tab.id, state);
-            syncActiveSession(tab.id, state, domain);
-          }
-        } catch {
-          // Arm content script lazily on popup open so custom in-page hotkeys work immediately on this tab
+        const live = await probeTabLiveState(tab.id);
+        if (live) {
+          state = live;
+          tabStates.set(tab.id, state);
+          await syncActiveSession(tab.id, state, domain);
+        } else {
+          // Arm content script lazily on popup open so custom in-page hotkeys work immediately
           try {
             await chrome.scripting.executeScript({
               target: { tabId: tab.id },
               files: ['content/content.js']
             });
           } catch {
-            // Ignore (e.g. file:// without permission) — surfaced cleanly when user starts
+            // Surface cleanly when user starts
           }
           state = { mode: 'idle' };
           tabStates.set(tab.id, state);
+          if (activeSession?.tabId === tab.id) {
+            activeSession = null;
+            await persistSessionState();
+          }
+        }
+      }
+
+      // Verify background session is still genuinely alive if on a different tab
+      if (activeSession && activeSession.tabId !== tab.id) {
+        const bgLive = await probeTabLiveState(activeSession.tabId);
+        if (!bgLive || bgLive.mode === 'idle') {
+          activeSession = null;
+          await persistSessionState();
         }
       }
 
@@ -569,7 +723,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
 
-    // 7. Popup dismisses error alert card & clears red "!" badge
+    // 7. Authoritative toggle actions triggered from Popup CTA or tests
+    if (msg.type === 'CPAC_POPUP_TOGGLE_CLICKER') {
+      const tab = await getActiveTab();
+      const res = await handleToggleClicker(tab, msg.settings || null);
+      sendResponse(res);
+      return;
+    }
+
+    if (msg.type === 'CPAC_POPUP_TOGGLE_RECORDING') {
+      const tab = await getActiveTab();
+      const res = await handleToggleRecording(tab, msg.options || null);
+      sendResponse(res);
+      return;
+    }
+
+    // 8. Popup dismisses error alert card & clears red "!" badge
     if (msg.type === 'CPAC_DISMISS_ALERT') {
       await clearLastAlert();
       const tab = await getActiveTab();
@@ -581,7 +750,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
 
-    // 8. Popup stops a background isolated session running on another tab (without switching focus!)
+    // 9. Popup stops a background isolated session running on another tab
     if (msg.type === 'CPAC_STOP_TARGET_TAB') {
       const targetTabId = Number(msg.tabId || activeSession?.tabId);
       if (!Number.isFinite(targetTabId)) {
@@ -592,11 +761,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       tabStates.set(targetTabId, { mode: 'idle' });
       if (activeSession?.tabId === targetTabId) activeSession = null;
       await setTabBadge(targetTabId, 'idle');
+      await persistSessionState();
       sendResponse({ ok: true, activeSession: null });
       return;
     }
 
-    // 9. Popup forwards command strictly to the current active tab (or explicit targetTabId)
+    // 10. Direct forward to active tab
     if (msg.type === 'CPAC_POPUP_FORWARD') {
       const tab = await getActiveTab();
       if (!tab?.id) {
@@ -610,7 +780,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
 
-      // If starting a new session while another tab has a running session, stop the old tab cleanly first (strict single-tab isolation)
       const isStartCmd =
         msg.payload?.type === 'CPAC_START_CLICKER' ||
         msg.payload?.type === 'CPAC_START_PLAYBACK' ||
@@ -623,11 +792,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           tabStates.set(activeSession.tabId, { mode: 'idle' });
           await setTabBadge(activeSession.tabId, 'idle');
           activeSession = null;
+          await persistSessionState();
         }
       }
 
       const payloadWithTarget = { ...(msg.payload || {}), targetTabId: tab.id };
-      const res = await sendToTab(tab.id, payloadWithTarget, tab.url, { notifyOnError: isStartCmd || msg.payload?.type === 'CPAC_START_PICKER' });
+      const res = await sendToTab(tab.id, payloadWithTarget, tab.url, {
+        notifyOnError: isStartCmd || msg.payload?.type === 'CPAC_START_PICKER'
+      });
 
       if (res && !res.ok && res.failure) {
         const alertObj = await raiseFailureAlert({ ...res.failure, tabId: tab.id });
@@ -636,6 +808,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       sendResponse(res || { ok: false, error: 'No response from page.' });
+      return;
+    }
+
+    // 11. Test hook: clear in-memory caches to simulate MV3 Service Worker sleep/wake
+    if (msg.type === 'CPAC_TEST_SIMULATE_SW_SLEEP') {
+      tabStates.clear();
+      activeSession = null;
+      sessionHydrated = false;
+      sendResponse({ ok: true });
       return;
     }
 

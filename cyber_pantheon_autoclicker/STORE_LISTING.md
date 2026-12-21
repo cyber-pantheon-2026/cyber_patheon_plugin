@@ -8,7 +8,7 @@ Ready-to-paste metadata, permission justifications, and asset paths for submitti
 
 | Asset | File Path | Spec |
 | :--- | :--- | :--- |
-| **Extension ZIP Package** | `dist/cyber-pantheon-autoclicker-v1.0.0.zip` (run `bash scripts/package.sh`) | Clean Manifest V3 bundle (zero `node_modules` / tests) |
+| **Extension ZIP Package** | `dist/cyber-pantheon-autoclicker-v1.0.1.zip` (run `bash scripts/package.sh`) | Clean Manifest V3 bundle (zero `node_modules` / tests) |
 | **Store Icon (128×128)** | `store_assets/icon128.png` | 128×128 RGBA Pixel Gemini Q-Chibi Logo |
 | **Screenshot 1 (1280×800)** | `store_assets/screenshot-1-autoclicker-macro.png` | Auto Clicker & Custom Macro List Builder |
 | **Screenshot 2 (1280×800)** | `store_assets/screenshot-2-record-loop.png` | Record Mouse & Keyboard (↓/↑) + Loop Playback |

@@ -16,7 +16,7 @@ You can load the extension directly in Chrome without compiling anything:
    ```
 4. Pin **Cyber Pantheon Auto Clicker** to your toolbar and open any regular `http://` or `https://` webpage!
 
-> **Chrome Web Store Submission:** Run `bash scripts/package.sh` to generate a clean, review-ready ZIP archive at `dist/cyber-pantheon-autoclicker-v1.0.0.zip`. See [`STORE_LISTING.md`](STORE_LISTING.md) and [`PRIVACY.md`](PRIVACY.md) for copy-paste Store listing copy, permission justifications, and 1280×800 screenshots in [`store_assets/`](store_assets/).
+> **Chrome Web Store Submission:** Run `bash scripts/package.sh` to generate a clean, review-ready ZIP archive at `dist/cyber-pantheon-autoclicker-v1.0.1.zip`. See [`STORE_LISTING.md`](STORE_LISTING.md) and [`PRIVACY.md`](PRIVACY.md) for copy-paste Store listing copy, permission justifications, and 1280×800 screenshots in [`store_assets/`](store_assets/).
 
 ---
 

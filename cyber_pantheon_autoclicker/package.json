@@ -1,6 +1,6 @@
 {
   "name": "cyber-pantheon-autoclicker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Chrome Manifest V3 Auto Clicker, Macro List Builder, and Mouse+Keyboard (Down/Up) Recorder with Loop Playback.",

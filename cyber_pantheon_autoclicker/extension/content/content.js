@@ -96,10 +96,11 @@
   }
 
   // Listen for user's custom in-page hotkeys (e.g., F6, F8, Alt+Q)
+  // NOTE: While already running/playing/recording, pressing the hotkey ALWAYS STOPS
+  // immediately (never blocked by hidden game <input> focus!).
   window.addEventListener(
     'keydown',
     async (e) => {
-      // Ignore synthetic events dispatched by our own engine or key repeats
       if (!e.isTrusted || e.repeat) return;
       if (mode === 'picking') return;
 
@@ -114,10 +115,12 @@
       const hkRecord = s.customHotkeys.toggleRecording;
 
       if (hkClicker && matchesCustomHotkey(e, hkClicker)) {
-        if (typing && disableSingleWhileTyping && isSingleKey(hkClicker)) return;
+        const isActive = mode === 'running' || mode === 'playing';
+        // Only guard against accidental START while typing; NEVER block STOP!
+        if (!isActive && typing && disableSingleWhileTyping && isSingleKey(hkClicker)) return;
         e.preventDefault();
         e.stopPropagation();
-        if (mode === 'running' || mode === 'playing') {
+        if (isActive) {
           stopAll(false);
         } else {
           const res = await startClicker(s);
@@ -129,10 +132,11 @@
       }
 
       if (hkRecord && matchesCustomHotkey(e, hkRecord)) {
-        if (typing && disableSingleWhileTyping && isSingleKey(hkRecord)) return;
+        const isRec = mode === 'recording';
+        if (!isRec && typing && disableSingleWhileTyping && isSingleKey(hkRecord)) return;
         e.preventDefault();
         e.stopPropagation();
-        if (mode === 'recording') {
+        if (isRec) {
           stopRecording(true);
         } else {
           startRecording(s.recordOptions || {});
@@ -143,7 +147,7 @@
   );
 
   // =========================================================================
-  // Shadow DOM Overlay Host (Click VFX, Key Badges, Picker, Floating HUD, Toasts)
+  // Shadow DOM Overlay Host (Topmost Orange Crosshair + Emerald Ripple VFX, Picker, HUD)
   // =========================================================================
   let hostEl = null;
   let shadowRoot = null;
@@ -155,71 +159,96 @@
   let toastTimer = null;
 
   function ensureOverlay() {
-    if (hostEl && document.documentElement.contains(hostEl)) return;
+    if (hostEl && document.documentElement.contains(hostEl)) {
+      // Keep host as last child of <html> so it stays above dynamically added game overlays
+      if (document.documentElement.lastElementChild !== hostEl) {
+        document.documentElement.appendChild(hostEl);
+      }
+      return;
+    }
 
     hostEl = document.createElement('div');
     hostEl.id = 'cp-autoclicker-root';
     hostEl.style.cssText =
-      'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647;';
+      'position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;pointer-events:none !important;z-index:2147483647 !important;contain:layout style;';
     shadowRoot = hostEl.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
     style.textContent = `
       * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
       .vfx-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-      .ripple {
+
+      /* Original-style Click VFX: Topmost Orange Crosshair + Expanding Emerald Green Ripple */
+      .cp-click-vfx {
         position: fixed;
-        width: 14px;
-        height: 14px;
-        border-radius: 999px;
-        transform: translate(-50%, -50%) scale(0.5);
-        border: 2.5px solid #4facfe;
-        box-shadow: 0 0 12px rgba(79, 172, 254, 0.7);
-        opacity: 0.95;
-        animation: cpRipple 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        pointer-events: none;
-      }
-      .ripple.middle { border-color: #fbbf24; box-shadow: 0 0 12px rgba(251, 191, 36, 0.7); }
-      .ripple.right { border-color: #fb7299; box-shadow: 0 0 12px rgba(251, 114, 153, 0.7); }
-      .ripple.down { border-style: solid; background: rgba(79, 172, 254, 0.28); }
-      .ripple.up { border-style: dashed; }
-      @keyframes cpRipple {
-        0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
-        100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
-      }
-      .key-pop {
-        position: fixed;
-        padding: 4px 9px;
-        border-radius: 7px;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        color: #f8fafc;
-        background: rgba(15, 23, 42, 0.9);
-        border: 1px solid rgba(139, 92, 246, 0.7);
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        width: 64px;
+        height: 64px;
         transform: translate(-50%, -50%);
-        animation: cpKeyPop 620ms ease-out forwards;
         pointer-events: none;
-        white-space: nowrap;
+        will-change: opacity, transform;
       }
-      .key-pop.up {
-        border-color: rgba(251, 191, 36, 0.75);
-        color: #fef3c7;
+      .cp-click-halo {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 58px;
+        height: 58px;
+        border-radius: 999px;
+        transform: translate(-50%, -50%);
+        background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0.14) 56%, rgba(245, 158, 11, 0) 76%);
+        animation: cpCrosshairFade 520ms ease-out forwards;
+        pointer-events: none;
       }
-      @keyframes cpKeyPop {
-        0% { opacity: 0; transform: translate(-50%, -30%) scale(0.86); }
-        18% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-        100% { opacity: 0; transform: translate(-50%, -95%) scale(0.96); }
+      .cp-click-crosshair {
+        position: absolute;
+        inset: 0;
+        width: 64px;
+        height: 64px;
+        filter: drop-shadow(0 0 3px rgba(245, 158, 11, 0.55));
+        animation: cpCrosshairFade 520ms ease-out forwards;
+        pointer-events: none;
       }
+      .cp-click-ripple {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        border: 3.2px solid #22c55e;
+        box-shadow: 0 0 10px rgba(34, 197, 94, 0.6), inset 0 0 6px rgba(52, 211, 153, 0.35);
+        transform: translate(-50%, -50%) scale(0.35);
+        opacity: 0.96;
+        animation: cpGreenRipple 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        pointer-events: none;
+      }
+      @keyframes cpCrosshairFade {
+        0% { opacity: 0.98; transform: translate(-50%, -50%) scale(0.95); }
+        55% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.03); }
+      }
+      .cp-click-crosshair {
+        animation-name: cpCrosshairSvgFade;
+      }
+      @keyframes cpCrosshairSvgFade {
+        0% { opacity: 0.98; transform: scale(0.95); }
+        55% { opacity: 0.95; transform: scale(1); }
+        100% { opacity: 0; transform: scale(1.03); }
+      }
+      @keyframes cpGreenRipple {
+        0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.98; }
+        65% { opacity: 0.85; }
+        100% { transform: translate(-50%, -50%) scale(2.15); opacity: 0; }
+      }
+
       .virtual-cursor {
         position: fixed;
         width: 14px;
         height: 14px;
         border-radius: 999px;
-        background: rgba(79, 172, 254, 0.85);
+        background: rgba(245, 158, 11, 0.88);
         border: 2px solid #ffffff;
-        box-shadow: 0 0 12px rgba(79, 172, 254, 0.9);
+        box-shadow: 0 0 12px rgba(245, 158, 11, 0.9);
         transform: translate(-50%, -50%);
         pointer-events: none;
         display: none;
@@ -297,7 +326,7 @@
         padding: 8px 16px;
         border-radius: 999px;
         background: rgba(12, 16, 26, 0.94);
-        border: 1px solid rgba(79, 172, 254, 0.65);
+        border: 1px solid rgba(245, 158, 11, 0.75);
         color: #f8fafc;
         font-size: 13px;
         font-weight: 600;
@@ -307,7 +336,7 @@
       .picker-line-x, .picker-line-y {
         position: fixed;
         pointer-events: none;
-        background: rgba(79, 172, 254, 0.65);
+        background: rgba(245, 158, 11, 0.72);
       }
       .picker-line-x { height: 1px; left: 0; right: 0; }
       .picker-line-y { width: 1px; top: 0; bottom: 0; }
@@ -316,8 +345,8 @@
         padding: 3px 8px;
         border-radius: 6px;
         background: rgba(12, 16, 26, 0.92);
-        border: 1px solid rgba(79, 172, 254, 0.6);
-        color: #93c5fd;
+        border: 1px solid rgba(245, 158, 11, 0.7);
+        color: #fde68a;
         font-size: 11.5px;
         font-weight: 700;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -395,14 +424,18 @@
     window.addEventListener('mouseup', () => { dragging = false; }, { passive: true });
 
     const stopBtn = hudEl.querySelector('.hud-stop');
+    let lastHudStopTs = 0;
     const handleHudStop = (e) => {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+      const now = performance.now();
+      if (now - lastHudStopTs < 150) return;
+      lastHudStopTs = now;
       if (mode === 'recording') {
         stopRecording(true);
       } else {
-        stopAll();
+        stopAll(false);
       }
     };
     stopBtn.addEventListener('mousedown', handleHudStop, true);
@@ -457,28 +490,27 @@
     hudEl.classList.add('visible');
   }
 
-  function showClickRipple(x, y, button = 'left', variant = 'click') {
+  /**
+   * Renders the topmost Orange Crosshair Reticle + Expanding Emerald Green Ripple
+   * directly at (x, y) inside our pointer-events:none Shadow DOM overlay.
+   */
+  function showClickEffect(x, y) {
     ensureOverlay();
-    const el = document.createElement('div');
-    el.className = `ripple ${button} ${variant}`;
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    vfxLayer.appendChild(el);
-    setTimeout(() => el.remove(), 480);
-  }
-
-  function showKeyBadge(keyLabel, action = 'down') {
-    ensureOverlay();
-    const el = document.createElement('div');
-    el.className = `key-pop ${action === 'up' ? 'up' : 'down'}`;
-    const arrow = action === 'up' ? '▲' : action === 'down' ? '▼' : '⌨';
-    el.textContent = `${arrow} ${keyLabel}`;
-    const x = Math.max(60, Math.min(window.innerWidth - 60, lastMouseX));
-    const y = Math.max(46, Math.min(window.innerHeight - 36, lastMouseY - 22));
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    vfxLayer.appendChild(el);
-    setTimeout(() => el.remove(), 650);
+    const wrap = document.createElement('div');
+    wrap.className = 'cp-click-vfx';
+    wrap.style.left = `${Math.round(x)}px`;
+    wrap.style.top = `${Math.round(y)}px`;
+    wrap.innerHTML = `
+      <div class="cp-click-halo"></div>
+      <div class="cp-click-ripple"></div>
+      <svg class="cp-click-crosshair" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+        <circle cx="32" cy="32" r="21" fill="none" stroke="#ff9900" stroke-width="2.7" />
+        <line x1="32" y1="3" x2="32" y2="61" stroke="#ff9900" stroke-width="2.7" stroke-linecap="butt" />
+        <line x1="3" y1="32" x2="61" y2="32" stroke="#ff9900" stroke-width="2.7" stroke-linecap="butt" />
+      </svg>
+    `;
+    vfxLayer.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 560);
   }
 
   function setVirtualCursor(visible, x = 0, y = 0) {
@@ -721,8 +753,6 @@
     el.dispatchEvent(makePointerOrMouseEvent(PointerEvent, 'pointerdown', x, y, btnCode, mask, detail));
     el.dispatchEvent(makePointerOrMouseEvent(MouseEvent, 'mousedown', x, y, btnCode, mask, detail));
 
-    // Only focus within THIS document when this tab is currently visible & focused,
-    // guaranteeing we never disturb typing in another tab or window.
     if (document.visibilityState === 'visible' && document.hasFocus() && typeof el.focus === 'function' && btnCode === 0) {
       try {
         el.focus({ preventScroll: true });
@@ -732,11 +762,11 @@
     }
 
     heldButtons.set(btnCode, { x, y, button: buttonCodeToName(btnCode) });
-    if (showEffects) showClickRipple(x, y, buttonCodeToName(btnCode), 'down');
+    if (showEffects) showClickEffect(x, y);
     return el;
   }
 
-  function dispatchMouseUp(x, y, button = 'left', showEffects = true, detail = 1, emitClick = false) {
+  function dispatchMouseUp(x, y, button = 'left', showEffects = false, detail = 1, emitClick = false) {
     const btnCode = buttonNameToCode(button);
     const el = getTargetElementAt(x, y);
     heldButtons.delete(btnCode);
@@ -763,7 +793,7 @@
     }
 
     if (showEffects && !emitClick) {
-      showClickRipple(x, y, buttonCodeToName(btnCode), 'up');
+      showClickEffect(x, y);
     }
     return el;
   }
@@ -906,7 +936,8 @@
     return document.body || document.documentElement || window;
   }
 
-  function dispatchKeyDown(spec, showEffects = true) {
+  // Note: No floating keyboard tooltip/badge rendered (clean game UI!)
+  function dispatchKeyDown(spec) {
     const target = getKeyboardTarget();
     const downEv = createKeyEvent('keydown', spec);
     const notCanceled = target.dispatchEvent(downEv);
@@ -914,21 +945,13 @@
       applyTextInputIfEditable(target, spec);
     }
     heldKeys.set(spec.code || spec.key, { ...spec, repeat: false });
-    if (showEffects && !spec.repeat) {
-      const label = spec.key === ' ' ? 'Space' : (spec.key || spec.code || 'Key').toUpperCase();
-      showKeyBadge(label, 'down');
-    }
   }
 
-  function dispatchKeyUp(spec, showEffects = true) {
+  function dispatchKeyUp(spec) {
     const target = getKeyboardTarget();
     const upEv = createKeyEvent('keyup', { ...spec, repeat: false });
     target.dispatchEvent(upEv);
     heldKeys.delete(spec.code || spec.key);
-    if (showEffects) {
-      const label = spec.key === ' ' ? 'Space' : (spec.key || spec.code || 'Key').toUpperCase();
-      showKeyBadge(label, 'up');
-    }
   }
 
   function releaseAllHeldInputs() {
@@ -1015,14 +1038,14 @@
                 };
                 const act = step.action || 'press';
                 if (act === 'down') {
-                  dispatchKeyDown(spec, showEffects);
+                  dispatchKeyDown(spec);
                 } else if (act === 'up') {
-                  dispatchKeyUp(spec, showEffects);
+                  dispatchKeyUp(spec);
                 } else {
-                  dispatchKeyDown(spec, showEffects);
+                  dispatchKeyDown(spec);
                   const okHold = await cancellableSleep(30, token);
                   if (!okHold) break;
-                  dispatchKeyUp(spec, false);
+                  dispatchKeyUp(spec);
                 }
                 consecutiveErrors = 0;
                 if (step.delayMs > 0) {
@@ -1102,7 +1125,6 @@
         const intervalMs = computeIntervalMs(settings);
         expectedNextTs += intervalMs;
         const now = performance.now();
-        // Reset baseline if tab was heavily suspended (> 2s behind) to avoid burst flooding
         if (now - expectedNextTs > 2000) {
           expectedNextTs = now + intervalMs;
         }
@@ -1173,7 +1195,7 @@
       const domain = window.location.hostname || window.location.protocol.replace(':', '');
       const ctx = pickContext || {};
       stopPicker();
-      showClickRipple(x, y, 'left', 'click');
+      showClickEffect(x, y);
       showToast(`Picked X: ${x}, Y: ${y} (${domain}) — Reopen extension to continue`, 2600);
       reportState('idle');
       chrome.runtime
@@ -1460,9 +1482,9 @@
           } else if (ev.type === 'wheel') {
             dispatchWheel(ev.x, ev.y, ev.deltaX || 0, ev.deltaY || 0);
           } else if (ev.type === 'keydown') {
-            dispatchKeyDown(ev, showEffects);
+            dispatchKeyDown(ev);
           } else if (ev.type === 'keyup') {
-            dispatchKeyUp(ev, showEffects);
+            dispatchKeyUp(ev);
           }
         }
 
@@ -1512,13 +1534,29 @@
   }
 
   // =========================================================================
-  // Message Bridge
+  // Message Bridge (Includes Atomic Toggle Handlers — Content Script is Source of Truth!)
   // =========================================================================
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || typeof msg.type !== 'string') return false;
 
     if (msg.type === 'CPAC_PING') {
       sendResponse({ ok: true, state: getStateSnapshot() });
+      return false;
+    }
+    if (msg.type === 'CPAC_TOGGLE_CLICKER') {
+      if (mode === 'running' || mode === 'playing' || mode === 'picking') {
+        sendResponse(stopAll(false));
+        return false;
+      }
+      startClicker(msg.settings || {}).then(sendResponse);
+      return true;
+    }
+    if (msg.type === 'CPAC_TOGGLE_RECORDING') {
+      if (mode === 'recording') {
+        sendResponse(stopRecording(true));
+        return false;
+      }
+      sendResponse(startRecording(msg.options || {}));
       return false;
     }
     if (msg.type === 'CPAC_START_CLICKER') {

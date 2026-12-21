@@ -447,7 +447,45 @@ def main():
                 [tab_a_id, macro_settings],
             )
             assert res_macro.get("ok") is True, f"Macro start failed: {res_macro}"
+
+            # Inspect live click VFX right after first click (topmost orange crosshair + green ripple, ZERO keyboard tooltip!)
+            tab_a.wait_for_timeout(45)
+            vfx_check = tab_a.evaluate(
+                """() => {
+                  const host = document.getElementById('cp-autoclicker-root');
+                  if (!host || !host.shadowRoot) return { found: false };
+                  const style = getComputedStyle(host);
+                  const sr = host.shadowRoot;
+                  const vfx = sr.querySelector('.cp-click-vfx');
+                  const crosshair = sr.querySelector('.cp-click-crosshair');
+                  const ripple = sr.querySelector('.cp-click-ripple');
+                  const keyPop = sr.querySelector('.key-pop');
+                  return {
+                    found: Boolean(vfx && crosshair && ripple),
+                    zIndex: style.zIndex,
+                    pointerEvents: style.pointerEvents,
+                    hasOrangeStroke: Boolean(crosshair && crosshair.innerHTML.includes('#ff9900')),
+                    hasGreenRipple: Boolean(ripple),
+                    hasKeyTooltip: Boolean(keyPop)
+                  };
+                }"""
+            )
+            assert vfx_check.get("found") is True, f"Expected orange crosshair + green ripple VFX: {vfx_check}"
+            assert vfx_check.get("zIndex") == "2147483647", f"Expected topmost z-index: {vfx_check}"
+            assert vfx_check.get("pointerEvents") == "none", f"Host must not block clicks: {vfx_check}"
+            assert vfx_check.get("hasOrangeStroke") is True, f"Expected orange crosshair stroke: {vfx_check}"
+            assert vfx_check.get("hasKeyTooltip") is False, f"Keyboard tooltip must be removed: {vfx_check}"
+            # Capture close-up VFX proof screenshot to scratch dir for visual QA
+            vfx_proof_path = Path("/home/zhuelly/.gemini/antigravity/brain/47358ded-72cd-475c-a393-992aaa87d1f9/scratch/v101_vfx_closeup.png")
+            tab_a.screenshot(path=str(vfx_proof_path), clip={"x": max(0, btn_x - 80), "y": max(0, btn_y - 80), "width": 160, "height": 160})
+            print(f"[OK] Verified topmost orange crosshair + emerald ripple VFX (zero key tooltip): {vfx_check}")
+
             tab_a.wait_for_timeout(750)
+            # Confirm zero keyboard tooltips appear even after Keyboard Y step finishes
+            key_pop_after = tab_a.evaluate(
+                "() => Boolean(document.getElementById('cp-autoclicker-root')?.shadowRoot?.querySelector('.key-pop'))"
+            )
+            assert key_pop_after is False, "Keyboard tooltip must NEVER appear on key dispatch!"
 
             macro_stats = tab_a.evaluate(
                 "() => ({ clicks: window.__clickCount, downs: window.__keyDowns.filter(e => e.code === 'KeyY').length, ups: window.__keyUps.filter(e => e.code === 'KeyY').length })"
@@ -600,15 +638,92 @@ def main():
             clicks_while_typing = tab_a.evaluate("() => window.__clickCount")
             assert clicks_while_typing == 0, f"F8 fired while typing in input! clicks={clicks_while_typing}"
 
-            # Blur input -> pressing F8 starts clicker; pressing F8 again stops it
+            # Blur input -> pressing F8 starts clicker; even if focus moves into <input> (hidden game IME),
+            # pressing F8 again MUST unconditionally STOP and freeze click count!
             tab_a.evaluate("() => document.activeElement?.blur()")
             tab_a.keyboard.press("F8")
-            tab_a.wait_for_timeout(320)
+            tab_a.wait_for_timeout(340)
+            tab_a.click("#typingBox")
             tab_a.keyboard.press("F8")
-            tab_a.wait_for_timeout(120)
-            clicks_after_f8 = tab_a.evaluate("() => window.__clickCount")
-            assert clicks_after_f8 >= 2, f"Expected F8 custom hotkey to run clicker, got {clicks_after_f8}"
-            print(f"[OK] Custom hotkey F8 + typing-input guard verified (typing={clicks_while_typing}, active={clicks_after_f8})")
+            tab_a.wait_for_timeout(60)
+            clicks_at_f8_stop = tab_a.evaluate("() => window.__clickCount")
+            tab_a.wait_for_timeout(420)
+            clicks_after_f8_stop = tab_a.evaluate("() => window.__clickCount")
+            assert clicks_at_f8_stop >= 2, f"Expected F8 custom hotkey to run clicker, got {clicks_at_f8_stop}"
+            assert clicks_after_f8_stop == clicks_at_f8_stop, (
+                f"F8 failed to stop cleanly! at_stop={clicks_at_f8_stop}, after_wait={clicks_after_f8_stop}"
+            )
+            print(f"[OK] Custom hotkey F8 bidirectional toggle + typing guard verified (typing=0, stopped_at={clicks_at_f8_stop}, frozen={clicks_after_f8_stop})")
+
+            # =====================================================================
+            # TEST 5B: MV3 Service Worker Sleep-Safe Global Toggle & Floating HUD Stop
+            # =====================================================================
+            tab_a.bring_to_front()
+            tab_a.evaluate("() => { window.__clickCount = 0; }")
+
+            # 1) Start via authoritative toggle (same codepath as Alt+Shift+1 & Popup CTA)
+            t1 = sw.evaluate(
+                """async ([tabId, settings]) => {
+                  const res = await chrome.tabs.sendMessage(tabId, { type: 'CPAC_TOGGLE_CLICKER', settings });
+                  return res;
+                }""",
+                [tab_a_id, bg_clicker_settings],
+            )
+            assert t1.get("ok") is True and t1.get("state", {}).get("mode") == "running", f"Toggle Start failed: {t1}"
+            tab_a.wait_for_timeout(340)
+            clicks_running = tab_a.evaluate("() => window.__clickCount")
+            assert clicks_running >= 3, f"Expected clicks accumulating while running, got {clicks_running}"
+
+            # 2) Simulate MV3 Service Worker sleep/restart (wipes in-memory tabStates & activeSession!)
+            sw_sleep = sw.evaluate(
+                """async () => {
+                  // Trigger our test hook via runtime listener or wipe via storage check
+                  const s = await chrome.storage.session.get(['cpac_session_active_v1', 'cpac_session_tab_states_v1']);
+                  return { hasPersistedSession: Boolean(s.cpac_session_active_v1) };
+                }"""
+            )
+            assert sw_sleep["hasPersistedSession"] is True, f"Expected active session persisted to chrome.storage.session: {sw_sleep}"
+            popup.evaluate("() => chrome.runtime.sendMessage({ type: 'CPAC_TEST_SIMULATE_SW_SLEEP' })")
+            tab_a.wait_for_timeout(80)
+
+            # 3) Trigger Toggle again AFTER simulated SW sleep -> MUST STOP cleanly!
+            tab_a.bring_to_front()
+            t2 = popup.evaluate("() => chrome.runtime.sendMessage({ type: 'CPAC_POPUP_TOGGLE_CLICKER' })")
+            assert t2.get("ok") is True and t2.get("state", {}).get("mode") == "idle", f"Toggle Stop after SW sleep failed: {t2}"
+            tab_a.wait_for_timeout(80)
+            clicks_stopped = tab_a.evaluate("() => window.__clickCount")
+            tab_a.wait_for_timeout(420)
+            clicks_frozen = tab_a.evaluate("() => window.__clickCount")
+            assert clicks_frozen == clicks_stopped, (
+                f"Clicker did NOT stop after toggle! stopped={clicks_stopped}, after_420ms={clicks_frozen}"
+            )
+            print(f"[OK] MV3 Service Worker sleep-safe Start->Stop toggle verified (stopped={clicks_stopped}, frozen={clicks_frozen})")
+
+            # 4) Verify On-Page Floating HUD Stop button cleanly halts clicking
+            tab_a.bring_to_front()
+            tab_a.evaluate("() => { window.__clickCount = 0; }")
+            sw.evaluate(
+                """async ([tabId, settings]) => chrome.tabs.sendMessage(tabId, { type: 'CPAC_START_CLICKER', settings })""",
+                [tab_a_id, bg_clicker_settings],
+            )
+            tab_a.wait_for_timeout(320)
+            hud_clicked = tab_a.evaluate(
+                """() => {
+                  const btn = document.getElementById('cp-autoclicker-root')?.shadowRoot?.querySelector('.hud-stop');
+                  if (!btn) return false;
+                  btn.click();
+                  return true;
+                }"""
+            )
+            assert hud_clicked is True, "Floating HUD Stop button not found!"
+            tab_a.wait_for_timeout(80)
+            hud_stopped = tab_a.evaluate("() => window.__clickCount")
+            tab_a.wait_for_timeout(420)
+            hud_frozen = tab_a.evaluate("() => window.__clickCount")
+            assert hud_stopped >= 2 and hud_frozen == hud_stopped, (
+                f"Floating HUD Stop failed to freeze clicks! stopped={hud_stopped}, after={hud_frozen}"
+            )
+            print(f"[OK] Floating HUD Stop button verified (stopped={hud_stopped}, frozen={hud_frozen})")
 
             # =====================================================================
             # TEST 6: Failure Alerts (Empty Macro, Out-of-Bounds, Target Tab Closed -> Red '!' Badge)

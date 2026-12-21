@@ -232,7 +232,7 @@ function renderStatusAndCta() {
   els.primaryCtaBtn.classList.toggle('hidden', !showCta);
 
   if (activeViewTab === 'clicker') {
-    if (mode === 'running') {
+    if (mode === 'running' || mode === 'playing') {
       els.primaryCtaBtn.textContent = settings.positionMode === 'list' ? 'Stop macro' : 'Stop clicking';
       els.primaryCtaBtn.classList.add('danger');
     } else {
@@ -1104,24 +1104,52 @@ function bindEvents() {
     renderAll();
   });
 
-  // Primary CTA
+  // Primary CTA — uses sleep-safe authoritative Toggle handlers so Stop ALWAYS wins when active
   els.primaryCtaBtn.addEventListener('click', async () => {
     if (activeViewTab === 'clicker') {
-      if (tabState.mode === 'running') {
+      if (tabState.mode === 'running' || tabState.mode === 'playing') {
         await forwardToActiveTab({ type: 'CPAC_STOP_ALL' });
       } else {
-        await forwardToActiveTab({ type: 'CPAC_START_CLICKER', settings });
+        const res = await chrome.runtime.sendMessage({
+          type: 'CPAC_POPUP_TOGGLE_CLICKER',
+          settings
+        });
+        if (!res || !res.ok) {
+          lastAlert = res?.alert || {
+            title: 'Action failed / 無法執行',
+            message: res?.error || 'Could not reach the active tab.',
+            hint: 'Switch to a standard http:// or https:// webpage and try again.'
+          };
+          renderAlert();
+        } else {
+          lastAlert = null;
+          renderAlert();
+          if (res.state) {
+            tabState = res.state;
+            renderStatusAndCta();
+          }
+        }
       }
     } else if (activeViewTab === 'recorder') {
       if (tabState.mode === 'recording') {
         await forwardToActiveTab({ type: 'CPAC_STOP_RECORDING', save: true });
       } else {
-        const res = await forwardToActiveTab({
-          type: 'CPAC_START_RECORDING',
+        const res = await chrome.runtime.sendMessage({
+          type: 'CPAC_POPUP_TOGGLE_RECORDING',
           options: settings.recordOptions
         });
-        if (res && res.ok) {
+        if (!res || !res.ok) {
+          lastAlert = res?.alert || {
+            title: 'Recording failed / 無法錄製',
+            message: res?.error || 'Could not reach the active tab.',
+            hint: 'Switch to a standard http:// or https:// webpage and try again.'
+          };
+          renderAlert();
+        } else if (res.state?.mode === 'recording') {
           window.close();
+        } else if (res.state) {
+          tabState = res.state;
+          renderStatusAndCta();
         }
       }
     }
