@@ -11,8 +11,7 @@
 | Plugin | Directory | Description | Quick Install |
 | :--- | :--- | :--- | :--- |
 | **🐱 Cyber Pantheon Pet** | [`cyber_pantheon_pet/`](cyber_pantheon_pet/) | Interactive AI anime desktop pet (Hajimi / Claude-chan / Dragon-chan), tri-lingual voice reader (EN / 繁中 / 日本語), global persona rules, and Cosmic theme for Antigravity IDE & VS Code. | `bash cyber_pantheon_pet/install.sh` |
-| **🏢 Cyber Pantheon Office** | [`cyber_pantheon_office/`](cyber_pantheon_office/) | Live 2D pixel-art virtual office (`v2.5.0`) shipping as BOTH a **Universal Open VSX `.vsix` VS Code Extension** (zero Python, Linux/macOS/Windows, Demo Mode) and a **Google Antigravity MCP App** — featuring strict real-model character mapping (`Gemini` with Neon/Carbon/Helium/Hydrogen hair variants, `Claude`, `ChatGPT`), dynamic N-row auto-sizing rooms with collapsible history, cozy afternoon-nap `zZz` idle animations, 2-layer token analytics modals, direct Jump-to-Chat, editable room descriptions, and EN / 繁中 / 日本語 UI. | `.vsix` / `bash cyber_pantheon_office/install.sh` |
-| **🖱️ Cyber Pantheon Auto Clicker** | [`cyber_pantheon_autoclicker/`](cyber_pantheon_autoclicker/) | Chrome Manifest V3 Extension (`v1.0.1`) — strict single-tab isolated auto clicker, custom Mouse/Keyboard (`Down`/`Up`/`Press`)/Dummy macro builder, Mouse + Keyboard (`Down`/`Up`) routine recorder with `0.5×–4×` loop playback, sleep-safe Start/Stop toggle, topmost orange crosshair + emerald ripple click VFX, custom in-page hotkeys with typing guard, Health Monitor failure alerts, and pixel-art Gemini Q-Chibi branding (100% local, minimal permissions). | Load unpacked `cyber_pantheon_autoclicker/extension/` |
+| **🏢 Cyber Pantheon Office** | [`cyber_pantheon_office/`](cyber_pantheon_office/) | Live 2D pixel-art virtual office MCP App (Side Pane & Full-Page Sidebar) with animated Q-chibi sprites, zero-token auto-refresh, real local token telemetry, swappable room themes/decor, press-and-hold workspace dropdown, and EN / 繁中 / 日本語 UI. | `bash cyber_pantheon_office/install.sh` |
 
 ---
 
@@ -36,9 +35,8 @@ Each plugin lives in its own top-level directory following the `root/<plugin_nam
 
 ```text
 cyber_patheon_plugin/
-├── cyber_pantheon_pet/         # AI anime desktop pet, voice reader & Cosmic theme (Antigravity / VS Code)
-├── cyber_pantheon_office/      # Pixel Office Simulation v2.5.0 (Open VSX Universal .vsix + Antigravity MCP App)
-├── cyber_pantheon_autoclicker/ # Chrome MV3 Auto Clicker, Macro Builder & Keyboard (Down/Up) Loop Recorder
+├── cyber_pantheon_pet/       # AI anime desktop pet, voice reader & Cosmic theme (Antigravity / VS Code)
+├── cyber_pantheon_office/    # Pixel Office Simulation v2.1 MCP App UI plugin (Google Antigravity)
 └── README.md
 ```
 

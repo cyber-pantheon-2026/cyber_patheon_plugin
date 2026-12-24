@@ -1,11 +1,10 @@
 {
   "name": "cyber-pantheon-office",
   "displayName": "Cyber Pantheon Office — Pixel Office Simulation",
-  "version": "2.5.0",
-  "description": "Live 2D pixel-art virtual office floorplan for Google Antigravity featuring 8 departments, zero-token auto-refresh, 2-layer department & subagent token analytics modals, jump-to-chat links, customizable room themes/decor, press-and-hold workspace switching, and EN / 繁中 / 日本語 UI.",
+  "version": "2.1.0",
+  "description": "Live 2D pixel-art virtual office floorplan, real-time AI agent status monitor, zero-token auto-refresh, real local token telemetry, customizable room themes/decor, press-and-hold workspace switcher, and EN / 繁中 / 日本語 UI for Google Antigravity.",
   "author": "cyber-pantheon-2026",
-  "homepage": "https://github.com/cyber-pantheon-2026/cyber_patheon_plugin/tree/main/cyber_pantheon_office",
-  "repository": "https://github.com/cyber-pantheon-2026/cyber_patheon_plugin",
+  "repository": "https://github.com/cyber-pantheon-2026/cyber_patheon_pet",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open Cyber Pantheon Office to inspect all departments and live subagents",
