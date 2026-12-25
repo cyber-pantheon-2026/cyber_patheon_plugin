@@ -213,10 +213,25 @@ class HajimiPetViewProvider {
       return webview.asWebviewUri(vscode.Uri.joinPath(this._extensionUri, 'media', `${name}.png`)).toString();
     };
 
+    const loadPixelSheetDataUri = (name) => {
+      const sheetPath = path.join(mediaPath, 'pixel', `${name}_sheet.png`);
+      if (fs.existsSync(sheetPath)) {
+        return `data:image/png;base64,${fs.readFileSync(sheetPath).toString('base64')}`;
+      }
+      return '';
+    };
+
     const petAssets = {
       hajimi: loadSpriteDataUri('hajimi'),
       claude: loadSpriteDataUri('claude'),
       dragon: loadSpriteDataUri('dragon')
+    };
+
+    const petPixelSheets = {
+      hajimi: loadPixelSheetDataUri('hajimi'),
+      claude: loadPixelSheetDataUri('claude'),
+      dragon: loadPixelSheetDataUri('dragon'),
+      grok: loadPixelSheetDataUri('grok')
     };
 
     // 載入預先透過 Edge-TTS + FFmpeg 合成的 中 / 英 / 日 三語角色互動音效 (改用 webview URI 保持 HTML 輕量秒開)
@@ -234,11 +249,11 @@ class HajimiPetViewProvider {
     html = html.replace(/__CSP_SOURCE__/g, webview.cspSource);
     html = html.replace('href="pet.css"', `href="${cssUri}"`);
     html = html.replace('src="pet.js"', `src="${jsUri}"`);
-    html = html.replace('src="hajimi.png"', `src="${petAssets.hajimi}"`);
 
     const scriptInjection = `
       <script>
         window.__PET_ASSETS__ = ${JSON.stringify(petAssets)};
+        window.__PET_PIXEL_SHEETS__ = ${JSON.stringify(petPixelSheets)};
         window.__PET_AUDIO__ = ${JSON.stringify(petAudio)};
       </script>
     `;

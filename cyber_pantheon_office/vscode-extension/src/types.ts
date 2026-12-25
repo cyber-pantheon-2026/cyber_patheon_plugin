@@ -33,6 +33,15 @@ export interface WorkspaceInfo {
   isPrimary?: boolean;
 }
 
+export interface ActivityPoint {
+  t: string;
+  run?: boolean;
+  tokens?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+}
+
 export interface DepartmentInfo {
   key: string;
   name: string;
@@ -57,7 +66,11 @@ export interface DepartmentInfo {
   transcriptPath?: string | null;
   activeSubagents: number;
   totalSubagents: number;
+  recent5hSubagents?: number;
   recent24hSubagents: number;
+  recent7dSubagents?: number;
+  recent30dSubagents?: number;
+  activityHistory?: ActivityPoint[];
   subagents: SubagentInfo[];
 }
 

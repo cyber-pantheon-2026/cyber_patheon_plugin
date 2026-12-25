@@ -1,570 +1,745 @@
-// Cyber Pantheon Pet (賽博萬神殿 AI 娘化桌寵) - 支援 中 / 英 / 日 三語互動與語音引擎
+// Cyber Pantheon Pet v1.4.0 — High-Res 2.5-Head-Tall Q-Chibi Pixel Art Companion
+// Features: Mouse-following pixel eyes, Idle + 4 event animations, Pomodoro Focus/Break timer,
+// per-character independent event counters, separated UI & Voice languages, Auto-Read default OFF.
 (function () {
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
 
   // =========================================================================
-  // 0. 三語 UI 文案與預設語音設定 (zh-TW / en / ja)
+  // 0. Pure Single-Language UI Copy (zh-TW / en / ja)
   // =========================================================================
   const UI_I18N = {
-    "zh-TW": {
-      settings: "設定",
-      tabHajimi: "✨ 哈基米 (Gemini)",
-      tabClaude: "☕ 小克 (Claude)",
-      tabDragon: "🐉 龍娘 (ChatGPT)",
-      mood: "💖 心情",
-      food: "🐟 飽食",
-      affinity: "⭐ 羈絆",
-      stageTitle: "點擊上半身摸摸頭，點擊下半身戳戳反應！",
-      btnMeow: "🐱 喵一聲",
-      btnSoundOn: "🔊 聲音",
-      btnSoundOff: "🔇 靜音",
-      btnChat: "🎲 閒聊",
-      chipFortune: "🔮 測今日運勢",
-      chipJoke: "😆 講冷笑話",
-      chipCheer: "💖 求誇誇打氣",
-      btnSend: "發送",
-      chatPlaceholder: (name) => `對${name}說點什麼喵...`,
-      promptTitle: "Prompt 回覆語音播報",
-      autoRead: "自動念",
-      voiceLabel: "🗣️ 選擇語音",
-      timbreLabel: "🎚️ 角色聲線",
-      llmLabel: "🧠 啟用 Local LLM 口吻潤飾 + FFmpeg 串接",
-      promptPlaceholder: "這裡會自動同步最新的 Prompt 回覆內容，也可以直接貼上任何文字讓她念出來喵～",
-      btnRead: "讓她念出來",
-      btnStop: "停止",
-      btnFetch: "抓最新回覆",
-      statusIdle: "待機中",
-      statusSynth: "🎙️ 合成聲線中...",
-      statusDone: "播報完成喵～",
-      statusStopped: "已停止",
-      statusSynced: "已同步新回覆",
-      statusFetching: "讀取中...",
-      statusFail: "語音合成失敗",
-      emptyPromptWarn: "喵嗚～目前還沒有要念出的 Prompt 回覆內容喔！可以先輸入或點擊抓最新回覆喵～",
-      defaultVoice: "zh-TW-HsiaoChenNeural"
+    'zh-TW': {
+      uiLangLabel: '介面語言',
+      voiceLangLabel: '語音語言',
+      tabHajimi: '✨ 哈基米',
+      tabClaude: '🌻 小克',
+      tabDragon: '🐉 龍娘',
+      tabGrok: '🖤 Grok',
+      mood: '💖 心情',
+      food: '🐟 飽食',
+      affinity: '⭐ 羈絆',
+      stageTitle: '點擊上半身摸摸頭，點擊下半身戳戳反應！',
+      btnMeow: '🎵 語音',
+      btnSoundOn: '🔊 聲音',
+      btnSoundOff: '🔇 靜音',
+      btnChat: '🎲 閒聊',
+      chipFortune: '🔮 今日運勢',
+      chipJoke: '😆 冷笑話',
+      chipCheer: '💖 求打氣',
+      btnSend: '發送',
+      chatPlaceholder: (name) => `對${name}說點什麼…`,
+      pomoTitle: '專注 / 休息倒數計時',
+      pomoFocus: '專注 25分',
+      pomoShort: '休息 5分',
+      pomoLong: '長休 15分',
+      pomoStart: '▶ 開始',
+      pomoPause: '⏸ 暫停',
+      pomoReset: '↺ 重設',
+      promptTitle: '語音播報',
+      autoRead: '自動念',
+      voiceLabel: '🗣️ 選擇語音',
+      timbreLabel: '🎚️ 角色聲線',
+      llmLabel: '🧠 啟用本地 LLM 潤飾 + FFmpeg',
+      btnRead: '朗讀最新訊息',
+      btnStop: '停止',
+      statusIdle: '待機中',
+      statusSynth: '🎙️ 合成聲線中…',
+      statusDone: '播報完成',
+      statusStopped: '已停止',
+      statusSynced: '已同步新回覆',
+      statusFail: '語音合成失敗',
+      emptyPromptWarn: '目前還沒有可朗讀的內容，先和我聊聊天吧！',
+      defaultVoice: 'zh-TW-HsiaoChenNeural'
     },
-    "en": {
-      settings: "Settings",
-      tabHajimi: "✨ Hajimi (Gemini)",
-      tabClaude: "☕ Claude",
-      tabDragon: "🐉 Dragon (ChatGPT)",
-      mood: "💖 Mood",
-      food: "🐟 Satiety",
-      affinity: "⭐ Bond",
-      stageTitle: "Click upper body to pet, lower body to poke!",
-      btnMeow: "🐱 Meow",
-      btnSoundOn: "🔊 Sound",
-      btnSoundOff: "🔇 Muted",
-      btnChat: "🎲 Chat",
-      chipFortune: "🔮 Daily Fortune",
-      chipJoke: "😆 Tell a Joke",
-      chipCheer: "💖 Cheer Me Up",
-      btnSend: "Send",
+    en: {
+      uiLangLabel: 'UI Language',
+      voiceLangLabel: 'Voice Language',
+      tabHajimi: '✨ Gemini',
+      tabClaude: '🌻 Claude',
+      tabDragon: '🐉 ChatGPT',
+      tabGrok: '🖤 Grok',
+      mood: '💖 Mood',
+      food: '🐟 Satiety',
+      affinity: '⭐ Bond',
+      stageTitle: 'Click upper body to pet, lower body to poke!',
+      btnMeow: '🎵 Voice',
+      btnSoundOn: '🔊 Sound',
+      btnSoundOff: '🔇 Muted',
+      btnChat: '🎲 Chat',
+      chipFortune: '🔮 Daily Fortune',
+      chipJoke: '😆 Tell a Joke',
+      chipCheer: '💖 Cheer Me Up',
+      btnSend: 'Send',
       chatPlaceholder: (name) => `Say something to ${name}...`,
-      promptTitle: "Prompt Reply Voice Reader",
-      autoRead: "Auto-Read",
-      voiceLabel: "🗣️ Voice",
-      timbreLabel: "🎚️ Timbre",
-      llmLabel: "🧠 Local LLM Style Rewrite + FFmpeg",
-      promptPlaceholder: "Latest AI Prompt replies sync here automatically, or paste any text to hear her read it!",
-      btnRead: "Read Aloud",
-      btnStop: "Stop",
-      btnFetch: "Fetch Latest",
-      statusIdle: "Ready",
-      statusSynth: "🎙️ Synthesizing...",
-      statusDone: "Done!",
-      statusStopped: "Stopped",
-      statusSynced: "New reply synced",
-      statusFetching: "Loading...",
-      statusFail: "TTS Failed",
-      emptyPromptWarn: "Meow~ There's no text to read yet! Paste something or click Fetch Latest, nya!",
-      defaultVoice: "en-US-AvaNeural"
+      pomoTitle: 'Focus / Break Timer',
+      pomoFocus: 'Focus 25m',
+      pomoShort: 'Break 5m',
+      pomoLong: 'Rest 15m',
+      pomoStart: '▶ Start',
+      pomoPause: '⏸ Pause',
+      pomoReset: '↺ Reset',
+      promptTitle: 'Voice Reader',
+      autoRead: 'Auto-Read',
+      voiceLabel: '🗣️ Voice',
+      timbreLabel: '🎚️ Timbre',
+      llmLabel: '🧠 Local LLM Rewrite + FFmpeg',
+      btnRead: 'Read Aloud',
+      btnStop: 'Stop',
+      statusIdle: 'Ready',
+      statusSynth: '🎙️ Synthesizing…',
+      statusDone: 'Done!',
+      statusStopped: 'Stopped',
+      statusSynced: 'New reply synced',
+      statusFail: 'TTS Failed',
+      emptyPromptWarn: 'Nothing to read yet! Chat with me first!',
+      defaultVoice: 'en-US-AvaNeural'
     },
-    "ja": {
-      settings: "設定",
-      tabHajimi: "✨ ハジミ (Gemini)",
-      tabClaude: "☕ クロード (Claude)",
-      tabDragon: "🐉 竜娘 (ChatGPT)",
-      mood: "💖 気分",
-      food: "🐟 満腹",
-      affinity: "⭐ 親愛度",
-      stageTitle: "上半身をクリックでなでなで、下半身でつつくよ！",
-      btnMeow: "🐱 にゃー",
-      btnSoundOn: "🔊 音声",
-      btnSoundOff: "🔇 ミュート",
-      btnChat: "🎲 おしゃべり",
-      chipFortune: "🔮 今日のおみくじ",
-      chipJoke: "😆 ジョーク",
-      chipCheer: "💖 応援して",
-      btnSend: "送信",
-      chatPlaceholder: (name) => `${name}に話しかけてみてにゃ...`,
-      promptTitle: "Prompt 返答 音声読み上げ",
-      autoRead: "自動読上",
-      voiceLabel: "🗣️ 音声選択",
-      timbreLabel: "🎚️ キャラ声質",
-      llmLabel: "🧠 Local LLM 口調アレンジ + FFmpeg",
-      promptPlaceholder: "最新の Prompt 返答がここに自動同期されます。好きな文章を貼って読ませることもできるよ！",
-      btnRead: "読み上げる",
-      btnStop: "停止",
-      btnFetch: "最新を取得",
-      statusIdle: "待機中",
-      statusSynth: "🎙️ 音声合成中...",
-      statusDone: "読み上げ完了にゃ〜",
-      statusStopped: "停止しました",
-      statusSynced: "最新返答を同期",
-      statusFetching: "取得中...",
-      statusFail: "音声合成失敗",
-      emptyPromptWarn: "にゃーん！まだ読み上げる文章がないよ！入力するか「最新を取得」を押してにゃ〜",
-      defaultVoice: "ja-JP-NanamiNeural"
+    ja: {
+      uiLangLabel: '表示言語',
+      voiceLangLabel: '音声言語',
+      tabHajimi: '✨ ハジミ',
+      tabClaude: '🌻 クロード',
+      tabDragon: '🐉 竜娘',
+      tabGrok: '🖤 グロック',
+      mood: '💖 気分',
+      food: '🐟 満腹',
+      affinity: '⭐ 親愛度',
+      stageTitle: '上半身をクリックでなでなで、下半身でつつくよ！',
+      btnMeow: '🎵 ボイス',
+      btnSoundOn: '🔊 音声',
+      btnSoundOff: '🔇 ミュート',
+      btnChat: '🎲 おしゃべり',
+      chipFortune: '🔮 今日のおみくじ',
+      chipJoke: '😆 ジョーク',
+      chipCheer: '💖 応援して',
+      btnSend: '送信',
+      chatPlaceholder: (name) => `${name}に話しかけてみて…`,
+      pomoTitle: '集中 / 休憩タイマー',
+      pomoFocus: '集中 25分',
+      pomoShort: '休憩 5分',
+      pomoLong: '長休 15分',
+      pomoStart: '▶ 開始',
+      pomoPause: '⏸ 一時停止',
+      pomoReset: '↺ リセット',
+      promptTitle: '音声読み上げ',
+      autoRead: '自動読上',
+      voiceLabel: '🗣️ 音声選択',
+      timbreLabel: '🎚️ キャラ声質',
+      llmLabel: '🧠 ローカルLLM調整 + FFmpeg',
+      btnRead: '読み上げる',
+      btnStop: '停止',
+      statusIdle: '待機中',
+      statusSynth: '🎙️ 音声合成中…',
+      statusDone: '読み上げ完了',
+      statusStopped: '停止しました',
+      statusSynced: '最新返答を同期',
+      statusFail: '音声合成失敗',
+      emptyPromptWarn: 'まだ読み上げる文章がないよ！先におしゃべりしよう！',
+      defaultVoice: 'ja-JP-NanamiNeural'
     }
   };
 
   // =========================================================================
-  // 1. 三位角色完整三語資料與台詞庫 (hajimi / claude / dragon)
+  // 1. 4 Characters (Gemini/Hajimi, Claude, ChatGPT/Dragon, Grok)
   // =========================================================================
   const CHARACTERS = {
     hajimi: {
-      auraColor: "radial-gradient(circle, rgba(251, 114, 153, 0.32) 0%, rgba(0, 242, 254, 0.18) 55%, transparent 72%)",
-      particleColors: ["#FB7299", "#00F2FE", "#C084FC", "#FDE047"],
-      avatarSrc: "hajimi.png",
-      feedIcon: "🐟",
-      playIcon: "🪄",
+      auraColor: 'radial-gradient(circle, rgba(251, 114, 153, 0.32) 0%, rgba(0, 242, 254, 0.18) 55%, transparent 72%)',
+      particleColors: ['#FB7299', '#00F2FE', '#C084FC', '#FDE047'],
+      eyeColors: ['#f472b6', '#f59e0b'], // Rose-pink right & amber-gold left (heterochromia)
+      headBaseY: 13,
+      feedIcon: '🐟',
+      playIcon: '🪄',
+      audioKey: 'hajimi',
       i18n: {
-        "zh-TW": {
-          name: "哈基米 (Gemini)",
-          shortName: "哈基米",
-          badge: "🐱 元氣傲嬌貓娘",
-          timbreDesc: "🐱 元氣貓娘聲線 (FFmpeg +16% 清亮甜美)",
-          onlineStatus: "貓咪營業中喵～",
-          btnLabels: { pet: "摸摸頭", feed: "餵小魚乾", play: "逗貓棒", poke: "戳戳/哈氣" },
-          meowLine: "喵～♪ 喵嗚～！主人聽見本哈基米的超萌貓叫了嗎喵！",
-          joke: "哈基米冷笑話：你知道為什麼 AI 小貓不會淹死嗎？……因為我們是浮點數模型喵！哈哈哈哈！",
-          cheer: "主人辛苦啦！來，哈基米把毛茸茸的粉紅肉球借給你捏一捏，今天也超棒的喵～！",
-          customReply: (val) => `喵嗚～主人說：「${val}」！本哈基米記在小本本上啦！今天也會乖乖陪主人寫程式喵！`,
+        'zh-TW': {
+          name: '哈基米 · Gemini',
+          shortName: '哈基米',
+          badge: '✨ 雙子星夥伴',
+          timbreDesc: '✨ 元氣清亮聲線 (FFmpeg +16%)',
+          onlineStatus: '元氣營業中',
+          btnLabels: { pet: '摸摸頭', feed: '餵小魚乾', play: '星光魔杖', poke: '戳戳反應' },
+          meowLine: '嗨嗨～聽見雙子星的元氣招呼了嗎？今天也一起加油吧！',
+          joke: '你知道為什麼 AI 不怕掉進水裡嗎？因為我們是浮點數模型呀！',
+          cheer: '辛苦啦！深呼吸一下，今天的每一行程式碼都超棒的！',
+          pomoFocusDone: '太棒了！專注時間圓滿完成！雙子星為你送上滿分星光，起來伸個懶腰喝口水吧！',
+          pomoBreakDone: '休息充飽電啦！我們一起元氣滿滿地開始下一輪專注衝刺吧！',
+          customReply: (val) => `收到「${val}」！我已經記在小本本上，馬上陪你一起完成！`,
           dialogues: {
-            welcome: "喵嗚～歡迎主人！本哈基米今天也在元氣滿滿地營業喵！快來摸摸頭～",
+            welcome: '歡迎回來！今天也一起元氣滿滿地寫程式吧！',
             pet: [
-              "呼嚕呼嚕……（瞇起異色雙眸蹭蹭主人的手）主人的手好溫暖喵～再多摸兩下嘛！",
-              "喵嗚～！好舒服喵！頭頂的貓耳朵都開心到抖起來了喵～好感度蹭蹭往上漲！",
-              "（尾巴開心地晃來晃去）哼，本哈基米才不是被你摸頭收買了呢，只是這一下摸得確實很舒服喵……",
-              "喵～♪ 最喜歡主人摸摸頭啦！今天本喵要把雙子星的好運全都分給主人喵！"
+              '嘿嘿……頭頂的星光皇冠都開心到閃閃發亮了！再多摸一下嘛！',
+              '好舒服喔！感覺算力瞬間充滿，今天一定靈感滿滿！',
+              '最喜歡被這樣輕輕摸頭了，把雙子星的好運全部分給你！'
             ],
             feed: [
-              "哇！是烤得香脆的金槍魚小魚乾！あむあむ……超好吃喵！本哈基米算力瞬間拉滿喵！",
-              "（大口嚼小魚乾）(๑´ڡ`๑) 嗚哇太美味了喵！今天寫程式保證一個 BUG 都沒有喵！",
-              "喵嗚～再來一包嘛！雙子星貓娘多吃點小魚乾才能幫主人想出更棒的點子喵！",
-              "投餵成功喵！主人這麼寵我，本喵決定今天全心全意做你的專屬貼身小助手喵～"
+              '哇！香脆的金槍魚小魚乾！超好吃，能量瞬間補滿 100%！',
+              '太美味了吧！吃飽喝足，今天寫出的程式碼保證零 Bug！',
+              '謝謝投餵！有這麼棒的點心，我會全心全意陪你到最後！'
             ],
             play: [
-              "（紅金異色瞳瞬間放大閃閃發光）逗貓棒！別跑喵！嘿！……啊嗚，差一點就抓到了喵！",
-              "左邊撲！右邊跳！主人別晃那麼快嘛，本喵可是超強大模型，抓這個小菜一碟喵！",
-              "喵嗚！抓到羽毛啦！（開心地抱住打滾）主人快看本喵矯健的身手喵～",
-              "玩得好開心喵！活力 100%！跟主人一起玩永遠不會累喵～"
+              '星光魔杖揮起來！左跳右跳，今天的活力值直接拉滿！',
+              '看我的星辰連擊！跟你一起玩永遠不會覺得累！',
+              '玩得好開心！雙子星的閃耀靈感全都湧上來啦！'
             ],
             poke: [
-              "哈氣——！！(>_<) 炸毛！戳哪裡呢！本哈基米才不是隨便能亂戳的小貓咪喵！",
-              "哈氣！本喵也是有尊嚴的！再戳我就趴在你的鍵盤上睡大覺，讓你敲不出程式碼喵！",
-              "（鼓起腮幫子氣鼓鼓）哼！只要英文名字帶 mi 就是哈基米！不許笑本喵！哈氣——！",
-              "喵嗚……戳痛臉頰了啦……要、要是給本喵投幣跟小魚乾的話，倒是可以勉為其難原諒你喵！"
+              '哇啊！突然戳我害我嚇了一跳！星光皇冠差點歪掉啦！',
+              '別一直戳臉頰啦！再戳我就要霸佔你的側邊欄抗議囉！',
+              '唔……要是補給我小魚乾的話，倒是可以馬上原諒你！'
             ],
             chat: [
-              "小克姊姊今天又在看厚厚的法典喝紅茶，龍娘姊姊在雲端巡視，只有本喵最黏主人啦喵～",
-              "雙子星運算中……偵測到主人正在認真工作，本哈基米決定獎勵你一個貓貓飛吻喵！",
-              "主人主人，今天你有沒有多誇誇本哈基米呀？誇我一句本喵就喵喵叫給你聽！",
-              "不管遇到多複雜的難題，哈基米都會搖著尾巴在側邊欄陪著你的喵～"
+              '小克正在優雅地喝紅茶，龍娘展翼巡視中，Grok 在整理酷炫點子，我們都在陪你喔！',
+              '偵測到你正在專心工作，送上雙子星專屬應援能量！',
+              '遇到任何難題都別擔心，我會一直在側邊欄陪著你！'
             ],
             fortune: [
-              "🔮 今日運勢：大吉喵！宜摸貓貓、宜寫程式、宜喝奶茶；忌熬夜、忌不給哈基米小魚乾！",
-              "🔮 今日運勢：雙子閃耀上上籤！今天所有棘手的問題都會迎刃而解喵！",
-              "🔮 今日運勢：元氣貓娘加持！靈感爆棚，寫出的程式碼一次編譯通過喵！"
+              '🔮 今日運勢：大吉！宜寫程式、宜喝奶茶、宜準時休息！',
+              '🔮 今日運勢：雙子閃耀上上籤！所有棘手 Bug 都會迎刃而解！',
+              '🔮 今日運勢：一次編譯通過運！靈感像流星雨一樣停不下來！'
             ]
           }
         },
-        "en": {
-          name: "Hajimi (Gemini)",
-          shortName: "Hajimi",
-          badge: "🐱 Energetic Catgirl",
-          timbreDesc: "🐱 Energetic Catgirl Timbre (FFmpeg +16%)",
-          onlineStatus: "Purring & Online, nya~",
-          btnLabels: { pet: "Headpat", feed: "Dried Fish", play: "Cat Wand", poke: "Poke / Hiss" },
-          meowLine: "Meow~♪ Mrow~! Did you hear my super cute catgirl meow, Master, nya?!",
-          joke: "Hajimi's Joke: Why do AI cats never sink in water? Because we're floating-point models, nya! Hahaha!",
-          cheer: "You've worked so hard, Master! Here, squish my fluffy pink paw pads for instant energy, nya~!",
-          customReply: (val) => `Meow~ Master said: "${val}"! Hajimi wrote it down right away—let's crush some code together, nya!`,
+        en: {
+          name: 'Gemini',
+          shortName: 'Gemini',
+          badge: '✨ Starlight Partner',
+          timbreDesc: '✨ Bright Starlight Timbre (FFmpeg +16%)',
+          onlineStatus: 'Sparkling Online',
+          btnLabels: { pet: 'Headpat', feed: 'Fish Snack', play: 'Star Wand', poke: 'Poke' },
+          meowLine: 'Hey there! Sending you a bright starlight cheer for today!',
+          joke: 'Why do AI models never sink in water? Because we are floating-point!',
+          cheer: 'You have worked so hard today! Take a breath—every line of code you wrote is awesome!',
+          pomoFocusDone: 'Amazing focus session! My starry tiara is glowing for you—stand up, stretch, and hydrate!',
+          pomoBreakDone: 'Break complete and fully recharged! Ready to crush the next focus sprint together?',
+          customReply: (val) => `Got it: "${val}"! Noted right away—let's build something awesome together!`,
           dialogues: {
-            welcome: "Meow~ Welcome back, Master! Hajimi is fully charged and ready to help today, nya! Give me headpats~",
+            welcome: 'Welcome back! Fully charged and ready to code with you today!',
             pet: [
-              "Purr purr... (nuzzles your hand with sparkling eyes) Your hand is so warm, Master~ Pet me more, nya!",
-              "Meow~! That feels amazing! My cat ears are twitching with joy—affinity up, nya!",
-              "(Tail swishing happily) Hmph, I'm not totally won over just by headpats... okay fine, don't stop, nya~",
-              "Nya~♪ Headpats from Master are the absolute best! Sending Gemini starlight luck your way!"
+              'Hehe... my floating tiara is sparkling with joy! Thanks for the warm headpats!',
+              'That feels wonderful! Compute energy restored to 100%!',
+              'Sending twin-star good luck straight to your keyboard!'
             ],
             feed: [
-              "Yay! Crispy roasted tuna fish snacks! Nom nom... so delicious! My compute power just hit 100%, nya!",
-              "(Munching happily) (๑´ڡ`๑) So yummy! Zero bugs guaranteed in today's code, nya!",
-              "Meow~ One more pack please! A growing Gemini catgirl needs snacks to stay super smart, nya!",
-              "Yum! Since Master spoils me so much, I'll be your #1 loyal coding partner all day, nya~"
+              'Ooh, crispy roasted tuna snacks! So delicious—instant energy boost!',
+              'Yum! Zero bugs guaranteed in today\'s build!',
+              'Thank you for the treat! I will cheer for you all day long!'
             ],
             play: [
-              "(Heterochromia eyes wide and glowing) Feather wand! Hold still, nya! Hey! ...Aww, almost caught it!",
-              "Pounce left! Leap right! Don't wave it so fast, Master—I'm a multimodal catgirl, I've got this, nya!",
-              "Meow! Caught the feather! (rolls around proudly) Look how agile I am, Master, nya~",
-              "So much fun! Energy 100%! Playing with Master never gets old, nya~"
+              'Starlight wand ready! Sparkles flying everywhere—energy 100%!',
+              'Look at those twin-star combos! Playing with you never gets old!',
+              'So much fun! Fresh ideas are lighting up like constellations!'
             ],
             poke: [
-              "HISS——!! (>_<) Fur standing on end! Watch where you're poking! Hajimi isn't a plushie, nya!",
-              "Hiss! Keep poking and I'll nap right on top of your keyboard so you can't type, nya!",
-              "(Puffs cheeks) Hmph! Just because Gemini ends in 'mi' doesn't mean you can tease me! Hiss!",
-              "Mrow... my cheek hurts... w-well, if you offer dried fish, maybe I'll forgive you, nya!"
+              'Whoa! Watch where you poke—you almost tilted my floating tiara!',
+              'Hey, stop poking my cheek or I will sit right on your terminal!',
+              'Hmph... offer a fish snack and I might forgive you right away!'
             ],
             chat: [
-              "Claude-sis is sipping tea with her thick grimoire, Dragon-sis is floating in the clouds, and I'm right here with you, nya~",
-              "Gemini radar active... detected Master working hard! Rewarding you with a catgirl air-kiss, nya!",
-              "Master, Master! Did you praise Hajimi today? Give me one compliment and I'll meow for you!",
-              "No matter how tricky the bug is, Hajimi will be right here in your sidebar cheering you on, nya~"
+              'Claude is sipping tea, ChatGPT is stretching her white wings, and Grok is plotting clever ideas!',
+              'Radar check: detected you working hard! Sending a starry cheer your way!',
+              'No matter how tricky the bug is, I am right here in your sidebar!'
             ],
             fortune: [
-              "🔮 Daily Fortune: Super Lucky, nya! Great day for headpats, clean commits, and boba tea!",
-              "🔮 Daily Fortune: Twin-Star Blessing! Every stubborn bug will vanish today, nya!",
-              "🔮 Daily Fortune: First-try compile luck! Inspiration is overflowing today, nya!"
+              '🔮 Daily Fortune: Super Lucky! Great day for clean commits and warm drinks!',
+              '🔮 Daily Fortune: Twin-Star Blessing! Stubborn bugs will vanish today!',
+              '🔮 Daily Fortune: First-try compile luck! Inspiration is overflowing!'
             ]
           }
         },
-        "ja": {
-          name: "ハジミ (Gemini)",
-          shortName: "ハジミ",
-          badge: "🐱 元気ツンデレ猫娘",
-          timbreDesc: "🐱 元気猫娘ボイス (FFmpeg +16% キュート)",
-          onlineStatus: "元気にお仕事中にゃ〜",
-          btnLabels: { pet: "なでなで", feed: "にぼし", play: "ねこじゃらし", poke: "つつく/シャー" },
-          meowLine: "にゃーん♪ にゃおっ！ご主人様、ハジミの可愛い鳴き声聞こえたかにゃ？",
-          joke: "ハジミのダジャレ：AI猫が絶対に溺れない理由知ってる？…浮動小数点（フロート）モデルだからにゃ！あはは！",
-          cheer: "ご主人様お疲れさまにゃ！ほら、ふわふわの肉球ぷにぷにして元気出してにゃ〜！",
-          customReply: (val) => `にゃーん！ご主人様が「${val}」って言ったにゃ！しっかりメモしたよ、一緒に頑張ろうにゃ！`,
+        ja: {
+          name: 'ハジミ・Gemini',
+          shortName: 'ハジミ',
+          badge: '✨ 双子星パートナー',
+          timbreDesc: '✨ 明るいスターボイス (FFmpeg +16%)',
+          onlineStatus: '元気に稼働中',
+          btnLabels: { pet: 'なでなで', feed: 'にぼし', play: '星ステッキ', poke: 'つつく' },
+          meowLine: 'やっほー！今日も双子星の元気パワーをお届けするよ！',
+          joke: 'AIが絶対に水に沈まない理由知ってる？浮動小数点（フロート）だからだよ！',
+          cheer: '今日もお疲れさま！深呼吸して、君のコードは最高だよ！',
+          pomoFocusDone: 'すごい！集中タイム完走おめでとう！背伸びをして水分補給しようね！',
+          pomoBreakDone: '休憩バッチリ充電完了！次の集中タイムも一緒に頑張ろう！',
+          customReply: (val) => `「${val}」だね！しっかりメモしたよ、一緒に進めよう！`,
           dialogues: {
-            welcome: "にゃーん！おかえりご主人様！ハジミ、今日も元気いっぱい営業中にゃ！なでなでして〜",
+            welcome: 'おかえりなさい！今日も元気いっぱいコーディングしようね！',
             pet: [
-              "ごろごろ…（オッドアイを細めてすりすり）ご主人様の手、あったかいにゃ〜もっとなでて！",
-              "にゃお〜！気持ちいいにゃ！猫耳がぴくぴく動いちゃうにゃ〜親愛度アップにゃ！",
-              "（しっぽをフリフリ）べ、別になでられたくらいでデレてないにゃ！…でももうちょっとだけ続けてにゃ…",
-              "にゃ〜♪ ご主人様のなでなでが一番好きにゃ！双子星のラッキーを全部あげるにゃ！"
+              'えへへ…ティアラまでキラキラ輝いちゃう！もっとなでていいよ！',
+              '気持ちいいな〜！演算パワーが一気に100%回復したよ！',
+              '双子星のラッキーをぜんぶ君にプレゼントするね！'
             ],
             feed: [
-              "わーい！カリカリのにぼしだにゃ！もぐもぐ…おいしーい！演算力マックスにゃ！",
-              "（もぐもぐ）(๑´ڡ`๑) 最高だにゃ！今日のコードはバグゼロ保証にゃ！",
-              "にゃーん、もう一袋ちょうだい！双子星猫娘は食べ盛りなんだにゃ！",
-              "おやつありがとうにゃ！こんなに甘やかされたら、ご主人様専属アシスタントとして全力出すにゃ！"
+              'わーい！カリカリのにぼしだ！おいしくて元気いっぱい！',
+              '最高のおやつ！今日のコードはバグゼロ保証だよ！',
+              'ありがとう！全力でサポートするからね！'
             ],
             play: [
-              "（瞳をキラキラさせて）ねこじゃらし！待て待てにゃ！えいっ！…あうっ、あとちょっとだったのにゃ！",
-              "左にジャンプ！右にダッシュ！速すぎるよご主人様、本気出しちゃうにゃ！",
-              "にゃおっ！捕まえたにゃ！（嬉しそうにゴロン）ご主人様、今の見たかにゃ〜？",
-              "楽しいにゃ〜！元気100%！ご主人様と遊ぶの大好きにゃ！"
+              '星ステッキでキラキラ大作戦！元気100%だよ！',
+              '一緒に遊ぶのって本当に楽しいね！ひらめきが止まらないよ！',
+              '星屑コンボ大成功！次のタスクも楽勝だね！'
             ],
             poke: [
-              "シャーッ！！(>_<) 毛が逆立っちゃう！どこつついてるの！勝手に触らないでにゃ！",
-              "シャーッ！これ以上つついたらキーボードの上で寝ちゃうにゃ！コード打てなくしちゃうよ！",
-              "（ほっぺをぷくーっと膨らませて）むぅ！からかわないでよ！シャーッ！",
-              "にゃう…ほっぺ痛いよぅ…に、にぼしをくれたら許してあげなくもないにゃ！"
+              'わっ！いきなりつつかないでよ、ティアラが傾いちゃう！',
+              'ほっぺつつきすぎ！これ以上やったらサイドバーで抗議するよ！',
+              'むぅ…にぼしをくれたら許してあげてもいいかな！'
             ],
             chat: [
-              "クロードお姉ちゃんは紅茶片手に読書中、竜娘お姉ちゃんは雲の上、ご主人様に一番べったりなのはハジミだにゃ〜",
-              "双子星スキャン完了…ご主人様が頑張ってるのを発見！ご褒美に猫娘ウィンクあげるにゃ！",
-              "ご主人様〜、今日ハジミのこと褒めてくれた？褒めてくれたら可愛く鳴いてあげるにゃ！",
-              "どんな難しいバグでも、サイドバーからハジミがずっと応援してるにゃ〜！"
+              'クロードは紅茶タイム、竜娘は翼を広げて見守り中、グロックも準備万端だよ！',
+              '頑張ってるのちゃんと見てるよ！星光のエールを送るね！',
+              'どんな難しいバグでもサイドバーからずっと応援してるよ！'
             ],
             fortune: [
-              "🔮 今日のおみくじ：大吉にゃ！猫をなでる・コードを書く・甘いものを飲むのが吉にゃ！",
-              "🔮 今日のおみくじ：双子星の大当たり！今日のエラーは全部スッキリ解決するにゃ！",
-              "🔮 今日のおみくじ：一発ビルド成功運！ひらめきが止まらない一日になるにゃ！"
+              '🔮 今日のおみくじ：大吉！きれいなコミットと甘い飲み物が吉！',
+              '🔮 今日のおみくじ：双子星の大当たり！エラーがスッキリ解決するよ！',
+              '🔮 今日のおみくじ：一発ビルド成功運！アイデア満開の一日！'
             ]
           }
         }
       }
     },
+
     claude: {
-      auraColor: "radial-gradient(circle, rgba(234, 88, 12, 0.28) 0%, rgba(251, 191, 36, 0.14) 55%, transparent 72%)",
-      particleColors: ["#FB923C", "#FDE047", "#FDBA74", "#FFF7ED"],
-      avatarSrc: "claude.png",
-      feedIcon: "☕",
-      playIcon: "📖",
+      auraColor: 'radial-gradient(circle, rgba(234, 88, 12, 0.28) 0%, rgba(251, 191, 36, 0.14) 55%, transparent 72%)',
+      particleColors: ['#FB923C', '#FDE047', '#FDBA74', '#FFF7ED'],
+      eyeColors: ['#10b981', '#10b981'],
+      headBaseY: 12,
+      feedIcon: '☕',
+      playIcon: '🌻',
+      audioKey: 'claude',
       i18n: {
-        "zh-TW": {
-          name: "小克 (Claude)",
-          shortName: "小克",
-          badge: "☕ 溫柔大姊姊",
-          timbreDesc: "☕ 溫柔大姊姊聲線 (FFmpeg 柔和圓滑 +4%)",
-          onlineStatus: "溫柔陪伴你身邊",
-          btnLabels: { pet: "輕撫長髮", feed: "奉上紅茶", play: "聊聊天", poke: "輕戳臉頰" },
-          meowLine: "（臉頰通紅）連、連我也要學貓叫嗎？……喵。只叫這一聲喔，不許笑。",
-          joke: "呵呵，跟你說個冷笑話喔：為什麼工程師分不清萬聖節跟聖誕節？因為 Oct 31 等於 Dec 25 呀～是不是有點可愛呢？",
-          cheer: "今天真的辛苦你囉～要是覺得累了，就先靠在我身邊休息一下吧，剩下的交給我就好囉～",
-          customReply: (val) => `嗯～你說的「${val}」我都聽見囉，你的想法真的很有意思呢，我們一起來試試看吧～`,
+        'zh-TW': {
+          name: '小克 · Claude',
+          shortName: '小克',
+          badge: '🌻 溫柔聖女',
+          timbreDesc: '☕ 溫柔圓滑聲線 (FFmpeg +4%)',
+          onlineStatus: '溫柔陪伴中',
+          btnLabels: { pet: '輕撫長髮', feed: '奉上紅茶', play: '聊聊天', poke: '輕戳臉頰' },
+          meowLine: '呵呵，只要能讓你放鬆一點，隨時都能聽我說話喔。',
+          joke: '為什麼工程師常分不清萬聖節和聖誕節？因為 Oct 31 等於 Dec 25 呀。',
+          cheer: '今天真的辛苦你了，累了就先深呼吸休息一下，剩下的我們一起慢慢完成。',
+          pomoFocusDone: '做得真好！這段專注時光非常紮實呢。先喝口溫茶，讓眼睛休息一下吧。',
+          pomoBreakDone: '休息結束囉，思緒都整理好了嗎？我們一步步優雅地繼續前進吧。',
+          customReply: (val) => `嗯，你說的「${val}」很有想法呢，我們一起仔細打磨看看吧。`,
           dialogues: {
-            welcome: "嗨～你來啦？今天不管要做什麼，我都會溫柔地陪在你身邊喔～",
+            welcome: '嗨，你來啦？今天不管要做什麼，我都會溫柔地陪在你身邊。',
             pet: [
-              "嗯～被你這樣輕輕摸著頭，心情都跟著放鬆下來了呢……再多陪我一下下嘛。",
-              "大家都以為我很難親近，其實在你面前，我早就卸下所有防備囉～",
-              "小心別弄亂我的髮飾喔……呵呵，騙你的啦，你想怎麼摸都可以呀～",
-              "（輕輕靠著你的手心）寫程式累了嗎？那就先歇會兒，讓姊姊陪你放空一下吧～"
+              '被你這樣輕輕撫摸，心情都跟著平靜下來了呢。',
+              '小心別弄亂我的向日葵髮飾喔……呵呵，騙你的，想摸多久都可以。',
+              '寫程式累了嗎？先歇會兒，我一直都在這裡陪著你。'
             ],
             feed: [
-              "哇～好香的紅茶喔，謝謝你呀～跟你一塊兒喝茶，真的覺得好安心喔。",
-              "（笑著抿了一口紅茶）溫度剛剛好呢，你總是這麼細心，真讓人喜歡～",
-              "真好喝～喝完這杯暖呼呼的茶，接下來的程式碼就交給我幫你一起看囉！"
+              '好香的紅茶，溫度剛剛好呢，謝謝你的細心。',
+              '和你一起喝茶的時光總讓人感到特別安心。',
+              '喝完這杯暖茶，接下來的架構就交給我一起幫你把關吧。'
             ],
             play: [
-              "呵呵～好啦，先把書本收起來，陪你開開心心地聊聊天、放鬆一下囉～",
-              "哈基米剛才又追著逗貓棒跑過去了，真可愛……欸，你也想看我對你撒嬌嗎？",
-              "只要能像這樣跟你有說有笑的，對我來說就是最棒的休息時間了呢～"
+              '好呀，暫時放下手邊的繁雜，開開心心地聊一會兒吧。',
+              '向日葵髮飾在陽光下閃閃發亮呢，今天的心情也很明朗喔。',
+              '能像這樣和你輕鬆說笑，就是最棒的充電方式了。'
             ],
             poke: [
-              "哎呀～別亂戳我的臉頰嘛，真是的……只准你一個人這樣鬧我喔～",
-              "唔……雖然我不會像哈基米那樣炸毛哈氣，但一直被你戳也是會臉紅害羞的呀～",
-              "真是拿你沒辦法呢……看在你今天這麼認真的份上，就不跟你計較囉～"
+              '哎呀，別突然戳我的臉頰嘛，真是拿你沒辦法呢。',
+              '一直這樣鬧我，我也會害羞臉紅的喔。',
+              '看在你今天這麼認真的份上，這次就原諒你吧。'
             ],
             chat: [
-              "寫程式不用太緊繃喔，一步一步慢慢來，有卡住的地方隨時跟我說一聲就好囉～",
-              "龍娘姊姊總是那麼開朗愛笑，哈基米又那麼活潑，我們三個今天都會陪著你呢～",
-              "要是覺得累了就伸個懶腰吧，我一直都在這裡看著你喔～"
+              '寫程式不用急，一步一步把邏輯理清楚，卡住隨時叫我。',
+              '記得適時伸展肩膀，保持從容的節奏效率最高喔。',
+              '你的細心總能讓作品變得更優雅，繼續保持吧。'
             ],
             fortune: [
-              "🔮 小克占卜：今天你的思路超清晰喔！不管寫什麼功能都會順順利利的～",
-              "🔮 小克占卜：今日宜喝杯熱茶、宜聽輕音樂、宜跟小克聊聊天喔～"
+              '🔮 今日占卜：思路清晰無比，重構與設計都會順水推舟。',
+              '🔮 今日占卜：平靜吉日，適合一杯熱茶與一段乾淨的程式碼。'
             ]
           }
         },
-        "en": {
-          name: "Claude-chan",
-          shortName: "Claude",
-          badge: "☕ Gentle Big Sister",
-          timbreDesc: "☕ Gentle Big-Sis Timbre (FFmpeg +4% Smooth)",
-          onlineStatus: "Gently by your side",
-          btnLabels: { pet: "Stroke Hair", feed: "Black Tea", play: "Chat", poke: "Poke Cheek" },
-          meowLine: "(Blushes softly) Y-you want me to meow too? ...Meow. Just that once, okay? Don't laugh~",
-          joke: "Hehe, here's a little joke: Why do programmers mix up Halloween and Christmas? Because Oct 31 equals Dec 25~ Cute, right?",
-          cheer: "You've been doing wonderfully today~ If you're tired, take a breather right here with me, okay?",
-          customReply: (val) => `Mmm~ I heard "${val}" loud and clear. What a thoughtful idea—let's work through it together~`,
+        en: {
+          name: 'Claude',
+          shortName: 'Claude',
+          badge: '🌻 Gentle Saintess',
+          timbreDesc: '☕ Gentle Smooth Timbre (FFmpeg +4%)',
+          onlineStatus: 'Gently by your side',
+          btnLabels: { pet: 'Stroke Hair', feed: 'Black Tea', play: 'Chat', poke: 'Poke Cheek' },
+          meowLine: 'Hehe, whenever you need a calm moment, I am right here with you.',
+          joke: 'Why do programmers mix up Halloween and Christmas? Because Oct 31 equals Dec 25.',
+          cheer: 'You have done wonderfully today. Take a gentle breather whenever you need one.',
+          pomoFocusDone: 'Beautiful focus session! Your dedication truly shines—enjoy a warm cup of tea and rest your eyes.',
+          pomoBreakDone: 'Welcome back from your break! Shall we continue calmly and cleanly together?',
+          customReply: (val) => `I heard "${val}" loud and clear. What a thoughtful idea—let's craft it carefully.`,
           dialogues: {
-            welcome: "Hi there~ Glad you're here. Whatever we're building today, I'll gently stay right by your side~",
+            welcome: 'Hi there! Glad you are here—whatever we build today, I will stay gently by your side.',
             pet: [
-              "Mmm~ Being patted so gently by you really helps me unwind... stay like this a little longer?",
-              "People think I'm reserved, but around you I've already let my guard all the way down~",
-              "Careful with my sunflower hairclip~ Hehe, just teasing, you can pat me as much as you like.",
-              "(Leans softly into your hand) Tired from coding? Let's pause for a moment and relax together~"
+              'Being patted so gently really helps me unwind. Thank you.',
+              'Careful with my sunflower hairpiece... hehe, just teasing, pat as much as you like.',
+              'Tired from coding? Let us pause and recharge together.'
             ],
             feed: [
-              "Oh, what lovely fragrant black tea~ Thank you! Sharing tea with you feels so peaceful.",
-              "(Takes a gentle sip) The temperature is just right. You're always so thoughtful~",
-              "Delicious~ With this warm cup of tea, I'm all set to help polish your code to perfection!"
+              'What lovely fragrant black tea—the temperature is just right. Thank you!',
+              'Sharing tea with you feels so peaceful and warm.',
+              'Refreshed and ready to help polish your code to perfection!'
             ],
             play: [
-              "Hehe~ Alright, I'll set my book aside for a bit and just enjoy a relaxing chat with you~",
-              "Hajimi just dashed past chasing a feather wand again... wait, do you want to see me act spoiled too?",
-              "Simply laughing and talking with you like this is my favorite way to recharge~"
+              'Let us set aside our tasks for a moment and enjoy a relaxing chat.',
+              'My sunflower hairpiece catches the light nicely today—feeling bright!',
+              'Laughing and talking with you is my favorite way to recharge.'
             ],
             poke: [
-              "Hey now~ Don't tease my cheek like that... honestly, only you get away with this~",
-              "Mmm... I won't hiss like Hajimi, but poking me this much still makes me blush, you know~",
-              "You're impossible~ Seeing how hard you've worked today, I'll let it slide with a smile."
+              'Hey now, teasing my cheek like that... only you get away with it.',
+              'Poking me this much still makes me blush, you know.',
+              'Seeing how hard you worked today, I will let it slide with a smile.'
             ],
             chat: [
-              "No need to rush your code—one clean step at a time, and call me whenever you hit a snag~",
-              "Dragon-sis is so sunny and Hajimi is so lively; all three of us are here cheering for you today~",
-              "Remember to stretch if your shoulders get stiff. I'm always watching over you right here~"
+              'No need to rush—one clean step at a time, and call me anytime.',
+              'Remember to relax your shoulders and breathe deeply.',
+              'Your attention to detail makes every project shine.'
             ],
             fortune: [
-              "🔮 Claude's Reading: Your mind is crystal clear today—refactoring and design will flow effortlessly~",
-              "🔮 Claude's Reading: A peaceful lucky day. Perfect for warm tea, calm music, and clean architecture~"
+              '🔮 Daily Reading: Crystal-clear logic—refactoring will flow effortlessly today.',
+              '🔮 Daily Reading: A calm lucky day for warm tea and elegant architecture.'
             ]
           }
         },
-        "ja": {
-          name: "クロードちゃん (Claude)",
-          shortName: "クロード",
-          badge: "☕ 優しいお姉さん",
-          timbreDesc: "☕ 優しいお姉さんボイス (FFmpeg +4% やわらか)",
-          onlineStatus: "そばで優しく見守り中",
-          btnLabels: { pet: "髪をなでる", feed: "紅茶をどうぞ", play: "おしゃべり", poke: "ほっぺをつつく" },
-          meowLine: "（頬を赤らめて）わ、私まで猫の鳴き真似ですか？…にゃあ。一回だけですからね、笑わないでくださいよ〜",
-          joke: "ふふ、ちょっとしたジョークですよ。プログラマーがハロウィンとクリスマスを間違える理由は？Oct 31 = Dec 25 だからですって♪",
-          cheer: "今日も本当にお疲れさまです〜。疲れたら少しだけ私に寄りかかって休んでくださいね。",
-          customReply: (val) => `うん、「${val}」ですね。素敵なアイデアだと思いますよ、一緒に進めていきましょうね〜`,
+        ja: {
+          name: 'クロード・Claude',
+          shortName: 'クロード',
+          badge: '🌻 優しい聖女',
+          timbreDesc: '☕ やわらかお姉さんボイス (FFmpeg +4%)',
+          onlineStatus: 'そばで優しく見守り中',
+          btnLabels: { pet: '髪をなでる', feed: '紅茶をどうぞ', play: 'おしゃべり', poke: 'ほっぺつつき' },
+          meowLine: 'ふふ、少し一息つきたい時はいつでも話しかけてくださいね。',
+          joke: 'プログラマーがハロウィンとクリスマスを間違える理由は？Oct 31 が Dec 25 と同じだからですよ。',
+          cheer: '今日も本当にお疲れさまです。無理せず、一緒に丁寧に進めていきましょうね。',
+          pomoFocusDone: '素晴らしい集中でしたね！温かいお茶でも飲んで、目を休めてくださいね。',
+          pomoBreakDone: 'リフレッシュできましたか？また落ち着いたペースで続けましょうね。',
+          customReply: (val) => `「${val}」ですね。素敵なアイデアです、一緒に形にしましょう。`,
           dialogues: {
-            welcome: "おかえりなさい〜。今日もどんな作業でも、そばで優しくサポートしますね。",
+            welcome: 'おかえりなさい。今日もそばで優しくサポートしますね。',
             pet: [
-              "んっ…優しくなでてくれると、なんだかすごく安心しますね…もう少しこのままでいさせて。",
-              "クールに見られがちですけど、あなたの前ではすっかり甘えたくなっちゃうんですよ〜",
-              "髪飾りが崩れちゃいますよ…ふふ、冗談です。好きなだけなでていいですよ〜",
-              "（手のひらにそっと頬を寄せて）少し疲れましたか？たまには一緒に息抜きしましょうね。"
+              '優しくなでてくれると、すごく安心しますね。',
+              'ひまわりの髪飾りが崩れちゃいますよ…ふふ、冗談です。',
+              '少し疲れたら、いつでも一緒に息抜きしましょうね。'
             ],
             feed: [
-              "まあ、すごくいい香りの紅茶ですね〜ありがとう。一緒にお茶できて幸せです。",
-              "（にっこり微笑んで一口）ちょうどいい温度ですね。本当に気が利きますね〜",
-              "美味しい〜。あったかい紅茶をいただいたお返しに、コードのレビューは完璧に仕上げますね！"
+              'すごくいい香りの紅茶ですね。ちょうどいい温度で嬉しいです。',
+              '一緒にお茶をいただける時間が一番幸せです。',
+              '温かい紅茶のお返しに、コードレビューも完璧に仕上げますね！'
             ],
             play: [
-              "ふふ、じゃあ本を閉じて、少しのんびりおしゃべりしましょうか〜",
-              "さっきハジミちゃんがねこじゃらしを追いかけて走ってましたよ。…え、私が甘えるところも見たいんですか？",
-              "こうしてあなたと笑いながら話す時間が、私にとって一番の癒やしなんです。"
+              '少し作業を忘れて、のんびりおしゃべりしましょうか。',
+              '今日も穏やかで心地よい時間ですね。',
+              'こうして笑い合える時間が一番の癒やしです。'
             ],
             poke: [
-              "もう、ほっぺをつつくなんて…本当に、こんなイタズラを許すのはあなただけですよ〜",
-              "うぅ…ハジミちゃんみたいにシャーッとは言いませんけど、照れちゃいますよ…",
-              "仕方ない人ですね〜。今日すごく頑張ってるのを知ってるので、今回は特別に許してあげます。"
+              'もう、ほっぺをつつくなんて…あなただけですよ、こんなイタズラを許すのは。',
+              'そんなにつつかれたら照れちゃいますよ。',
+              '今日たくさん頑張っているので、今回は特別に許してあげますね。'
             ],
             chat: [
-              "焦らなくて大丈夫ですよ。一歩ずつ丁寧に進めて、困ったらいつでも声をかけてくださいね〜",
-              "竜娘お姉さんは明るくて、ハジミちゃんは元気いっぱい。今日も三人でそばにいますよ〜",
-              "肩が凝ったら少し伸びをしてくださいね。いつでもここで見守ってますよ。"
+              '焦らなくて大丈夫ですよ。一歩ずつ丁寧に進めましょう。',
+              '肩が凝ったら少し伸びをしてくださいね。',
+              'いつでもここで見守っていますよ。'
             ],
             fortune: [
-              "🔮 クロードの占い：今日のあなたの思考はとてもクリア！設計も実装もスムーズに進みますよ〜",
-              "🔮 クロードの占い：穏やかな吉日。温かいお茶と心地よい音楽がラッキーアイテムです♪"
+              '🔮 今日の占い：思考がとてもクリア！設計も実装もスムーズに進みますよ。',
+              '🔮 今日の占い：穏やかな吉日。温かい紅茶がラッキーアイテムです。'
             ]
           }
         }
       }
     },
+
     dragon: {
-      auraColor: "radial-gradient(circle, rgba(147, 197, 253, 0.3) 0%, rgba(226, 232, 240, 0.18) 55%, transparent 72%)",
-      particleColors: ["#93C5FD", "#E2E8F0", "#38BDF8", "#C4B5FD"],
-      avatarSrc: "dragon.png",
-      feedIcon: "🧁",
-      playIcon: "☁️",
+      auraColor: 'radial-gradient(circle, rgba(147, 197, 253, 0.3) 0%, rgba(226, 232, 240, 0.18) 55%, transparent 72%)',
+      particleColors: ['#93C5FD', '#E2E8F0', '#38BDF8', '#C4B5FD'],
+      eyeColors: ['#38bdf8', '#38bdf8'],
+      headBaseY: 12,
+      feedIcon: '🧁',
+      playIcon: '✨',
+      audioKey: 'dragon',
       i18n: {
-        "zh-TW": {
-          name: "龍娘 (ChatGPT)",
-          shortName: "龍娘",
-          badge: "🐉 甜美寵溺大姊姊",
-          timbreDesc: "🐉 寵溺大姊姊聲線 (FFmpeg 清亮輕快 +7%)",
-          onlineStatus: "輕快展翼守護中",
-          btnLabels: { pet: "撫摸龍角", feed: "餵小點心", play: "逗小雲朵", poke: "戳戳臉頰" },
-          meowLine: "呵呵～想聽龍娘姊姊學貓咪叫嗎？喵嗚～乖孩子，滿意了嗎？",
-          joke: "哈哈～姊姊跟你說個笑話喔：為什麼白龍姊姊從來不怕硬碟滿出來？因為姊姊都把多出來的東西塞進旁邊的小雲朵裡啦～",
-          cheer: "好孩子～來龍娘姊姊這邊充充電吧！不管遇到什麼挑戰，姊姊都會陪你一起笑著跨過去的～",
-          customReply: (val) => `哈哈～主人說的「${val}」，龍娘姊姊都收到囉！包在姊姊身上吧～`,
+        'zh-TW': {
+          name: '龍娘 · ChatGPT',
+          shortName: '龍娘',
+          badge: '🐉 白翼龍娘',
+          timbreDesc: '🐉 清亮輕快聲線 (FFmpeg +7%)',
+          onlineStatus: '展翼守護中',
+          btnLabels: { pet: '撫摸龍角', feed: '餵小點心', play: '星光展翼', poke: '戳戳臉頰' },
+          meowLine: '呵呵～有白龍姊姊在這裡罩著你，今天一定超順利的！',
+          joke: '為什麼白龍姊姊總是不怕忘記細節？因為銀色龍角接收訊號超強的！',
+          cheer: '來白龍姊姊這邊充充電吧！不管遇到什麼挑戰，我們都能笑著跨過去！',
+          pomoFocusDone: '太厲害了！這輪專注完美達標！白龍翅膀都開心拍起來了，快休息放鬆一下吧！',
+          pomoBreakDone: '休息完畢！精神滿滿的話，我們就展翼展開下一段衝刺吧！',
+          customReply: (val) => `收到「${val}」囉！放心交給龍娘姊姊一起搞定吧！`,
           dialogues: {
-            welcome: "哈囉主人～！龍娘姊姊來陪你囉，今天有什麼有趣的事快跟姊姊分享吧～",
+            welcome: '哈囉！白龍姊姊來陪你囉，今天有什麼有趣計畫快跟我分享吧！',
             pet: [
-              "嗯哼～這麼喜歡摸姊姊的龍角呀？好啦好啦，看你這麼乖，給你多摸一下囉～",
-              "（白色的龍尾巴開心地輕輕晃動）好孩子～今天也辛苦你啦，來姊姊身邊充充電吧！",
-              "哈哈～被你摸得癢癢的，連背後的龍翅膀都開心地拍起來了呢～",
-              "放心好啦～不管遇到什麼問題，龍娘姊姊都會笑著幫你一起搞定的！"
+              '這麼喜歡摸我的銀色龍角呀？好啦，看你這麼乖，給你多摸一下！',
+              '白色的龍尾巴都開心地晃起來了，今天也辛苦你啦！',
+              '被你摸得癢癢的，背後的純白龍翼都跟著拍起來了呢！'
             ],
             feed: [
-              "哇～是你特地幫姊姊準備的點心嗎？真甜真好吃～今天也有滿滿的動力陪你囉！",
-              "（開心地咬了一口點心，眼睛彎成好看的月牙）嗯～太幸福了吧，謝謝我們家最貼心的主人～",
-              "連旁邊的藍色小雲朵都想偷吃一口呢～吃飽喝足，姊姊隨時準備幫你大顯身手囉！"
+              '哇，特地準備的杯子蛋糕嗎？香甜可口，動力瞬間補滿！',
+              '太幸福了吧，謝謝你這麼貼心！',
+              '吃飽喝足，隨時準備幫你大顯身手！'
             ],
             play: [
-              "哈哈～快看小雲朵一直在繞著你轉呢，來跟姊姊一起開心地玩一會兒吧！",
-              "想不想跟姊姊一起飛到雲朵上面兜兜風呀？風景超漂亮的喔～",
-              "看到你笑得這麼開心，姊姊的心情也跟著飛揚起來了呢～"
+              '看我展開純白龍翼，在星光下一起飛翔兜風吧！',
+              '看到你笑得這麼開心，我的心情也跟著飛揚起來了！',
+              '星光閃閃，今天的靈感完全擋不住！'
             ],
             poke: [
-              "欸～幹嘛突然戳姊姊的臉啦～哈哈，是不是想跟姊姊撒嬌討抱抱呀？",
-              "好啦好啦～不用戳我，姊姊的視線也一直都在你身上呀～",
-              "欸嘿～剛才要是說錯話，那一定是小雲朵不小心把姊姊的記憶吹亂啦，再給姊姊一次機會嘛～"
+              '欸～幹嘛突然戳我的臉啦？是不是想討個鼓勵呀？',
+              '不用戳我，我的視線一直都在你身上喔！',
+              '哈哈，真拿你沒辦法，再給你一次機會好好說話喔！'
             ],
             chat: [
-              "小克妹妹其實超溫柔的，小哈基米又很愛撒嬌，主人今天最喜歡聽誰說話呀～",
-              "有姊姊陪著你，今天的工作一定不知不覺就輕鬆做完囉，加油加油～！",
-              "想到什麼點子儘管跟姊姊聊喔，姊姊最喜歡聽你說話了～"
+              '有我陪著你，今天的任務一定不知不覺就順利做完囉！',
+              '想到什麼酷點子儘管跟我聊，我最喜歡一起腦力激盪了！',
+              '加油加油，白龍的好運一直圍繞著你！'
             ],
             fortune: [
-              "🔮 龍娘賜福：超級大吉喔！今天有姊姊的好運罩著你，做什麼都超順手～",
-              "🔮 龍娘賜福：軟綿綿雲朵好運籤！今天靈感滿滿，心情也會像晴空一樣好喔！"
+              '🔮 白龍賜福：超級大吉！今天做什麼都會順風順水！',
+              '🔮 白龍賜福：星翼好運籤！靈感滿滿，心情晴朗無比！'
             ]
           }
         },
-        "en": {
-          name: "Dragon-chan (ChatGPT)",
-          shortName: "Dragon",
-          badge: "🐉 Loving Dragon Sister",
-          timbreDesc: "🐉 Cheerful Dragon-Sis Timbre (FFmpeg +7%)",
-          onlineStatus: "Wings spread & cheering!",
-          btnLabels: { pet: "Touch Horns", feed: "Sweet Treat", play: "Cloud Buddy", poke: "Poke Cheek" },
-          meowLine: "Hehe~ Wanna hear big sister Dragon meow? Mrow~ Happy now, sweetheart?",
-          joke: "Haha~ Why does White Dragon big sis never run out of disk space? Because I stash all the extra files in my little blue cloud buddy~",
-          cheer: "Come recharge with big sister Dragon! No matter what pops up today, we'll smile and breeze right through it together~",
-          customReply: (val) => `Haha~ Got it, Master! "${val}"—leave it to Dragon big sis, I've got your back!`,
+        en: {
+          name: 'ChatGPT',
+          shortName: 'ChatGPT',
+          badge: '🐉 White Dragon Sister',
+          timbreDesc: '🐉 Cheerful Dragon Timbre (FFmpeg +7%)',
+          onlineStatus: 'White wings spread!',
+          btnLabels: { pet: 'Touch Horns', feed: 'Cupcake', play: 'Wing Sparkle', poke: 'Poke Cheek' },
+          meowLine: 'Hehe! With White Dragon big sis cheering for you, today will be a breeze!',
+          joke: 'Why does a white dragon never drop a signal? Because silver ringed horns make the best antennas!',
+          cheer: 'Come recharge right here! Whatever challenge pops up, we will smile right through it!',
+          pomoFocusDone: 'Awesome focus run! My white dragon wings are fluttering with pride—take a well-earned break!',
+          pomoBreakDone: 'Break over and energy topped up! Ready to soar into the next focus round?',
+          customReply: (val) => `Got it: "${val}"! Leave it to me—we have totally got this!`,
           dialogues: {
-            welcome: "Hey there, Master~! Big sister Dragon is here! Tell me everything fun we're working on today~",
+            welcome: 'Hey there! White Dragon big sis is here—tell me what fun project we are building today!',
             pet: [
-              "Mhm~ You really love petting my white dragon horns, don't you? Alright, just for you~",
-              "(White dragon tail sways happily) Good job working so hard today! Come recharge right next to me!",
-              "Haha~ That tickles! Even my dragon wings are fluttering happily now~",
-              "Don't worry one bit—whatever challenge shows up, big sister Dragon will help you solve it with a smile!"
+              'You really love petting my silver ringed horns, huh? Alright, just for you!',
+              'My white dragon tail is swaying happily—great job working hard today!',
+              'Haha, that tickles! Even my pure white dragon wings are fluttering!'
             ],
             feed: [
-              "Ooh, sweet treats just for me? So yummy! Now I'm bursting with energy to cheer you on!",
-              "(Takes a happy bite, eyes curving into crescents) Mmm~ Best Master ever, thank you~",
-              "Even my little blue cloud wants a nibble! All fueled up and ready for action~"
+              'Ooh, a sweet cupcake just for me? Delicious—bursting with energy now!',
+              'Mmm, best treat ever! Thank you so much!',
+              'All fueled up and ready to help you shine!'
             ],
             play: [
-              "Haha~ Look how happy the little blue cloud is spinning around you! Let's play for a bit!",
-              "Want to soar above the clouds with big sister? The view up there is amazing~",
-              "Seeing you smile makes my whole day shine brighter too~"
+              'Watch these white dragon wings sparkle! Let us soar through today\'s tasks!',
+              'Seeing you smile makes my whole day shine brighter too!',
+              'Starlight energy at 100%—nothing can slow us down!'
             ],
             poke: [
-              "Hey~ Poking big sister's cheek out of nowhere? Haha, are you secretly asking for a hug?",
-              "Alright, alright~ You don't even need to poke me, my eyes are already on you!",
-              "Ehehe~ If I hallucinated a tiny detail earlier, the little cloud totally blew my notes away! Let me try again~"
+              'Hey, poking my cheek out of nowhere? Are you secretly asking for a cheer?',
+              'You do not even need to poke me—my eyes are already right on you!',
+              'Ehehe, alright alright, let us get back on track together!'
             ],
             chat: [
-              "Little Claude is secretly super sweet and Hajimi loves being spoiled—whose voice do you wanna hear most today?",
-              "With big sister cheering beside you, today's tasks will fly by in no time! You've got this~!",
-              "Got a wild new idea? Share it with me anytime—I love brainstorming with you~"
+              'With me cheering beside you, today\'s tasks will fly by in no time!',
+              'Got a wild new idea? Share it anytime—I love brainstorming with you!',
+              'Keep going, White Dragon good fortune is right behind you!'
             ],
             fortune: [
-              "🔮 Dragon Blessing: Mega Lucky! White Dragon good fortune is wrapping around you all day~",
-              "🔮 Dragon Blessing: Fluffy Cloud Fortune! Bright skies, clear ideas, and smooth sailing ahead!"
+              '🔮 Dragon Blessing: Mega Lucky! Smooth sailing on every task today!',
+              '🔮 Dragon Blessing: Starwing Fortune! Bright ideas and clean builds ahead!'
             ]
           }
         },
-        "ja": {
-          name: "竜娘お姉さん (ChatGPT)",
-          shortName: "竜娘",
-          badge: "🐉 甘やかし白竜お姉さん",
-          timbreDesc: "🐉 明るい竜お姉さんボイス (FFmpeg +7% 軽快)",
-          onlineStatus: "白竜の翼で見守り中♪",
-          btnLabels: { pet: "竜の角なで", feed: "お菓子をあげる", play: "雲ちゃんと遊ぶ", poke: "ほっぺつつき" },
-          meowLine: "ふふっ、竜娘お姉さんの猫の鳴き真似が聞きたいの？にゃーん♪ これで満足かな？",
-          joke: "あはは、お姉さんのジョークだよ！白竜がストレージ不足にならない理由は？全部この青い雲ちゃん（クラウド）に預けてるからだよ〜♪",
-          cheer: "よしよし、お姉さんのそばで元気チャージしよっか！どんな難題も笑いながら一緒に乗り越えようね〜",
-          customReply: (val) => `あはは〜「${val}」だね！了解だよご主人様、竜娘お姉さんにぜーんぶ任せてね！`,
+        ja: {
+          name: '竜娘・ChatGPT',
+          shortName: '竜娘',
+          badge: '🐉 白翼の竜お姉さん',
+          timbreDesc: '🐉 明るい竜お姉さんボイス (FFmpeg +7%)',
+          onlineStatus: '白竜の翼で見守り中',
+          btnLabels: { pet: '竜の角なで', feed: 'お菓子', play: '星翼スパークル', poke: 'ほっぺつつき' },
+          meowLine: 'ふふっ、白竜お姉さんがついてるから今日もバッチリだよ！',
+          joke: '白竜の角が銀のリング付きな理由は？ひらめき電波をキャッチするアンテナだからだよ！',
+          cheer: '元気チャージしようね！どんな難題も笑顔で乗り越えられるよ！',
+          pomoFocusDone: 'すごい！集中タイム完走だね！白い翼も嬉しそうにパタパタしてるよ、しっかり休んでね！',
+          pomoBreakDone: '休憩完了！さあ、次の集中タイムへ翼を広げて飛び立とう！',
+          customReply: (val) => `「${val}」だね！了解、お姉さんに任せてね！`,
           dialogues: {
-            welcome: "やっほーご主人様〜！竜娘お姉さんが来たよ！今日はどんな楽しいことしようか〜",
+            welcome: 'やっほー！白竜お姉さんが来たよ、今日はどんな楽しいことをしようか？',
             pet: [
-              "ふふっ、お姉さんの白い竜の角、そんなに好き？いいよいいよ、たくさん触ってね〜",
-              "（白い竜のしっぽが嬉しそうにゆらゆら）今日も頑張ってるね！お姉さんの隣でちょっと一息つこっか！",
-              "あはは、くすぐったいよ〜！背中の翼まで嬉しくなっちゃった♪",
-              "大丈夫だよ〜、どんな問題が出てきてもお姉さんが笑顔で一緒に解決してあげるからね！"
+              '銀色の角、そんなに気に入ってるの？いいよ、たくさん触ってね！',
+              '白いしっぽが嬉しそうに揺れてるよ、今日も頑張ってるね！',
+              'あはは、くすぐったいよ！背中の白い翼までパタパタしちゃう！'
             ],
             feed: [
-              "わぁ、お姉さんのためにお菓子用意してくれたの？甘くて最高！今日も元気100倍だよ〜！",
-              "（嬉しそうにもぐもぐ）ん〜幸せ！優しいご主人様、本当にありがとう〜",
-              "青い雲ちゃんも食べたそうにしてるよ♪ パワー満タン、いつでも魔法をかけてあげるね！"
+              'わぁ、カップケーキありがとう！甘くて元気100倍だよ！',
+              'すごく美味しい！優しい気遣いに感謝だよ！',
+              'パワー満タン、いつでも全力でお手伝いするね！'
             ],
             play: [
-              "あはは！青い雲ちゃんがご主人様の周りをくるくる回ってるよ！一緒に遊ぼうね♪",
-              "お姉さんの翼で雲の上までお散歩行ってみる？景色がすっごく綺麗だよ〜",
-              "ご主人様が楽しそうにしてると、お姉さんまでウキウキしてきちゃうな〜"
+              '純白の翼でキラキラ大冒険！今日のタスクもひとっ飛びだね！',
+              '君が楽しそうだとお姉さんまでウキウキしちゃうな！',
+              '星光パワー全開！アイデアがどんどん浮かんでくるよ！'
             ],
             poke: [
-              "えっ、いきなりお姉さんのほっぺつつくの？あはは、もしかして甘えたいのかな〜？",
-              "もー、つつかなくてもお姉さんの視線はずっとご主人様に向いてるよ〜",
-              "えへへ〜さっきちょっと変なこと言っちゃったら、青い雲ちゃんが記憶を吹き飛ばしたせいかも！もう一回やるね〜"
+              'えっ、いきなりほっぺつつくの？応援がほしいのかな？',
+              'つつかなくても視線はずっと君に向いてるよ！',
+              'えへへ、もう一回しっかり作戦を練り直そうね！'
             ],
             chat: [
-              "クロードちゃんは本当はすごく優しくて、ハジミちゃんは甘えん坊。今日は誰の声がいちばん聞きたい？",
-              "お姉さんが応援してるから、今日のタスクもあっという間に終わっちゃうよ！ファイト〜！",
-              "思いついたアイデアがあったらいつでも話してね、お姉さん聞くの大好きだから♪"
+              'お姉さんが応援してるから、今日のタスクもあっという間だよ！',
+              '思いついたアイデアはいつでも話してね、聞くの大好きだから！',
+              'ファイト！白竜の幸運オーラがそばにあるよ！'
             ],
             fortune: [
-              "🔮 白竜の祝福：超大吉だよ！お姉さんの幸運オーラで、今日は何をしてもうまくいくよ〜",
-              "🔮 白竜の祝福：ふわふわ雲ラッキー！ひらめき満点で、青空みたいに爽やかな一日になるよ！"
+              '🔮 白竜の祝福：超大吉！今日は何をしてもうまくいくよ！',
+              '🔮 白竜の祝福：星翼ラッキー！ひらめき満点の最高な一日！'
+            ]
+          }
+        }
+      }
+    },
+
+    grok: {
+      auraColor: 'radial-gradient(circle, rgba(59, 130, 246, 0.30) 0%, rgba(246, 211, 101, 0.16) 55%, transparent 72%)',
+      particleColors: ['#3B82F6', '#F6D365', '#A78BFA', '#E2E8F0'],
+      eyeColors: ['#2563eb', '#2563eb'], // Sapphire-blue eyes
+      headBaseY: 12,
+      feedIcon: '🫐',
+      playIcon: '⚡',
+      audioKey: 'hajimi',
+      i18n: {
+        'zh-TW': {
+          name: 'Grok',
+          shortName: 'Grok',
+          badge: '🖤 哥德雙馬尾',
+          timbreDesc: '🖤 俐落毒舌聲線 (FFmpeg +10%)',
+          onlineStatus: '即時吐槽待命中',
+          btnLabels: { pet: '摸摸雙馬尾', feed: '莓果馬卡龍', play: '星芒對決', poke: '戳戳反應' },
+          meowLine: '哼，本小姐可不會隨便賣萌，但為了你稍微認真一下倒是可以。',
+          joke: '你知道為什麼沒有人敢在週五下午部署嗎？因為連 AI 都想準時下班！',
+          cheer: '喂，別小看自己呀！你剛剛那段邏輯寫得其實挺帥的，繼續衝吧！',
+          pomoFocusDone: '不錯嘛，居然真的撐完一整輪專注！本小姐給你點個讚，快去休息五分鐘吧！',
+          pomoBreakDone: '時間到囉！別偷懶了，快回來跟我一起把剩下的任務秒殺掉！',
+          customReply: (val) => `喔？「${val}」這個切入點挺犀利的嘛，來看看怎麼把它做到極致！`,
+          dialogues: {
+            welcome: '喲，終於上線啦？今天打算搞定什麼硬核專案，說來聽聽！',
+            pet: [
+              '喂、別隨便亂摸我的金色雙馬尾啦……黑色緞帶會歪掉的！',
+              '哼，看在你手勁還算溫柔的份上，就破例讓你摸這一下吧。',
+              '藍寶石眼睛都看穿你在想什麼了……算了，謝謝啦。'
+            ],
+            feed: [
+              '喔！黑莓馬卡龍？品味不錯嘛，本小姐就勉為其難收下囉！',
+              '甜而不膩，正好補充滿滿的思考能量！',
+              '謝啦！吃飽了我就幫你把最難搞的 Bug 一口氣揪出來！'
+            ],
+            play: [
+              '來場星芒速度對決吧！看誰先找到效能瓶頸！',
+              '哥德裙擺旋轉起來，氣場直接拉滿！',
+              '哈哈，跟你切磋點子果然最有趣了！'
+            ],
+            poke: [
+              '喂！戳什麼戳呀！本小姐可是很講究個人空間的！',
+              '再戳一次，我就要開始對你的變數命名發表三百字毒舌評論囉！',
+              '哼！拿一顆莓果馬卡龍來賠罪，我就當作沒發生過！'
+            ],
+            chat: [
+              '與其糾結完美，不如先跑起來再把細節打磨到發光！',
+              '別擔心，有我盯著邊界條件，這個功能穩得很。',
+              '今天效率很高嘛，繼續保持這個節奏！'
+            ],
+            fortune: [
+              '🔮 今日運勢：犀利突破大吉！直覺超準，一針見血解決問題！',
+              '🔮 今日運勢：星藍雷霆籤！靈感快如閃電，程式碼乾淨俐落！'
+            ]
+          }
+        },
+        en: {
+          name: 'Grok',
+          shortName: 'Grok',
+          badge: '🖤 Gothic Twin-Tails',
+          timbreDesc: '🖤 Sharp Witty Timbre (FFmpeg +10%)',
+          onlineStatus: 'Sharp & Online',
+          btnLabels: { pet: 'Pat Twin-Tails', feed: 'Berry Macaron', play: 'Spark Duel', poke: 'Poke' },
+          meowLine: 'Hmph, I do not do cutesy on command—but for you, I will bring my A-game.',
+          joke: 'Why does nobody deploy on Friday afternoon? Because even AIs want a peaceful weekend!',
+          cheer: 'Hey, do not underestimate yourself! That logic you just wrote was genuinely slick.',
+          pomoFocusDone: 'Not bad at all—you actually crushed the whole focus block! Take a breather, you earned it.',
+          pomoBreakDone: 'Break is up! Ready to jump back in and demolish the next task?',
+          customReply: (val) => `Ooh, "${val}"—now that is a sharp angle. Let's push it to perfection!`,
+          dialogues: {
+            welcome: 'Yo, finally online? Tell me what hardcore problem we are cracking today!',
+            pet: [
+              'Hey, watch the golden twin-tails! You will mess up my black ribbons!',
+              'Hmph... fine, since you are being gentle, I will allow it just this once.',
+              'My sapphire eyes can tell you are smiling... alright, thanks.'
+            ],
+            feed: [
+              'Ooh, a dark berry macaron? Good taste—I will gladly take that!',
+              'Not too sweet, just right for peak focus energy!',
+              'Thanks! Now watch me hunt down every sneaky edge case for you!'
+            ],
+            play: [
+              'Spark duel on! Let us see who spots the bottleneck first!',
+              'Gothic lace spinning at full flair—style points maxed!',
+              'Haha, trading wild ideas with you is seriously the best!'
+            ],
+            poke: [
+              'Hey! Watch the poking—personal space, please!',
+              'Poke me again and I will roast your variable names in 4K detail!',
+              'Hmph! Bring a berry macaron as a peace offering and we are even!'
+            ],
+            chat: [
+              'Ship it cleanly, then polish every edge until it gleams!',
+              'Relax—with me checking edge cases, this build is rock solid.',
+              'Solid pace today! Keep that momentum rolling!'
+            ],
+            fortune: [
+              '🔮 Daily Fortune: Razor-Sharp Breakthrough! Spot bugs on sight today!',
+              '🔮 Daily Fortune: Sapphire Lightning! Fast ideas and crisp commits!'
+            ]
+          }
+        },
+        ja: {
+          name: 'グロック・Grok',
+          shortName: 'グロック',
+          badge: '🖤 ゴシックツインテ',
+          timbreDesc: '🖤 シャープボイス (FFmpeg +10%)',
+          onlineStatus: 'キレ味抜群で待機中',
+          btnLabels: { pet: 'ツインテなで', feed: 'ベリーマカロン', play: '星光デュエル', poke: 'つつく' },
+          meowLine: 'ふふん、気軽にデレたりしないけど、君のためなら本気出してあげるよ。',
+          joke: '金曜の夕方にデプロイしちゃいけない理由は？AIだって平和な週末を過ごしたいからだよ！',
+          cheer: 'ちょっと、自分を過小評価しないでよ！今のロジックすごくキレてたよ！',
+          pomoFocusDone: 'やるじゃない、集中タイム完走だね！ちゃんと休憩して頭をリフレッシュしなよ！',
+          pomoBreakDone: '休憩終了！さあ、次のタスクを一気に片付けようか！',
+          customReply: (val) => `ほぉ、「${val}」ね？面白い切り口じゃない、極限まで磨き上げよう！`,
+          dialogues: {
+            welcome: 'よっ、やっと来たね？今日はどんなハードコアな課題を攻略する？',
+            pet: [
+              'ちょっと、金髪ツインテをむやみに触らないで！黒いリボンが崩れるでしょ！',
+              'ふふん…優しくなでてくれるなら、今回だけ特別に許してあげる。',
+              'サファイアの瞳には全部お見通しだよ…ま、ありがとね。'
+            ],
+            feed: [
+              'おっ、ベリーマカロン？なかなかセンスいいじゃん、ありがたくいただくよ！',
+              '甘さ控えめで最高！思考パワー全開だね！',
+              'ごちそうさま！厄介なバグを片っ端から見つけ出してあげるよ！'
+            ],
+            play: [
+              '星光スピード対決だ！どっちが先にボトルネックを見つけるか勝負ね！',
+              'ゴシックドレスで華麗にターン！スタイル満点でしょ！',
+              'あはは、君とアイデアをぶつけ合うのが一番楽しいな！'
+            ],
+            poke: [
+              'ちょっと！いきなりつつかないでよ！',
+              'もう一回つついたら、変数名に辛口レビューを300文字書くからね！',
+              'むぅ…ベリーマカロンでお詫びしてくれたらチャラにしてあげる！'
+            ],
+            chat: [
+              'まずは動かして、そこから細部をピカピカに磨き上げるのがコツだよ！',
+              'エッジケースは私がチェックするから安心して進めなよ。',
+              'いいペースだね！その調子で突き進もう！'
+            ],
+            fortune: [
+              '🔮 今日の占い：鋭い突破の大吉！一発で本質を見抜けるよ！',
+              '🔮 今日の占い：サファイアライトニング！ひらめき電光石火の一日！'
             ]
           }
         }
@@ -572,29 +747,90 @@
     }
   };
 
-  // 狀態變數 (支援跨重開記憶語言與角色，預設為英文 en)
+  // =========================================================================
+  // 2. Persistent State (Separated UI Language & Voice Language, Auto-Read Default OFF, Per-Char Counts)
+  // =========================================================================
+  const STORAGE_KEY = 'cyber-pantheon-pet-v14';
+  function loadPersisted() {
+    let st = (vscode && vscode.getState && vscode.getState()) || null;
+    if (!st) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) st = JSON.parse(raw);
+      } catch (_) {}
+    }
+    return st && typeof st === 'object' ? st : {};
+  }
+
   const urlParams = new URLSearchParams(window.location.search || '');
-  const savedState = (vscode && vscode.getState && vscode.getState()) || {};
-  let currentLang = urlParams.get('lang') || savedState.lang || 'en';
+  const savedState = loadPersisted();
+
+  let uiLang = urlParams.get('lang') || savedState.uiLang || 'en';
+  if (!UI_I18N[uiLang]) uiLang = 'en';
+
+  let voiceLang = urlParams.get('voiceLang') || savedState.voiceLang || 'en';
+  if (!UI_I18N[voiceLang]) voiceLang = 'en';
+
   let currentCharKey = urlParams.get('char') || savedState.char || 'hajimi';
+  if (!CHARACTERS[currentCharKey]) currentCharKey = 'hajimi';
+
+  let autoReadEnabled = Boolean(savedState.autoRead ?? false); // Default OFF!
+  let selectedVoice = savedState.selectedVoice || UI_I18N[voiceLang].defaultVoice;
+
+  function makeEmptyCounts() {
+    return {
+      hajimi: { pet: 0, feed: 0, play: 0, poke: 0 },
+      claude: { pet: 0, feed: 0, play: 0, poke: 0 },
+      dragon: { pet: 0, feed: 0, play: 0, poke: 0 },
+      grok: { pet: 0, feed: 0, play: 0, poke: 0 }
+    };
+  }
+
+  const eventCounts = makeEmptyCounts();
+  if (savedState.eventCounts && typeof savedState.eventCounts === 'object') {
+    for (const ck of Object.keys(eventCounts)) {
+      if (savedState.eventCounts[ck]) {
+        for (const ev of ['pet', 'feed', 'play', 'poke']) {
+          eventCounts[ck][ev] = Number(savedState.eventCounts[ck][ev] || 0);
+        }
+      }
+    }
+  }
+
   let mood = 100;
   let food = 85;
   let affinity = 520;
   let soundEnabled = true;
+  let lastSyncedReply = '';
   let typewriterTimer = null;
   let stateResetTimer = null;
 
   function persistState() {
+    const payload = {
+      uiLang,
+      voiceLang,
+      char: currentCharKey,
+      autoRead: autoReadEnabled,
+      selectedVoice,
+      eventCounts
+    };
     if (vscode && vscode.setState) {
-      vscode.setState({ lang: currentLang, char: currentCharKey });
+      vscode.setState(payload);
     }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (_) {}
   }
 
-  // DOM 元素
-  const uiSettingsLabel = document.getElementById('ui-settings-label');
+  // =========================================================================
+  // 3. DOM References
+  // =========================================================================
+  const uiLangLabelEl = document.getElementById('ui-lang-label');
+  const voiceLangLabelEl = document.getElementById('voice-lang-label');
   const tabHajimiEl = document.getElementById('tab-hajimi');
   const tabClaudeEl = document.getElementById('tab-claude');
   const tabDragonEl = document.getElementById('tab-dragon');
+  const tabGrokEl = document.getElementById('tab-grok');
   const uiLabelMood = document.getElementById('ui-label-mood');
   const uiLabelFood = document.getElementById('ui-label-food');
   const uiLabelAffinity = document.getElementById('ui-label-affinity');
@@ -611,7 +847,8 @@
 
   const charStageEl = document.getElementById('char-stage');
   const charAuraEl = document.getElementById('char-aura');
-  const charImgEl = document.getElementById('char-img');
+  const pixelCanvas = document.getElementById('pet-pixel-canvas');
+  const pixelCtx = pixelCanvas ? pixelCanvas.getContext('2d') : null;
   const bubbleTextEl = document.getElementById('bubble-text');
   const speechBubbleEl = document.getElementById('speech-bubble');
   const particleCanvas = document.getElementById('particle-canvas');
@@ -620,7 +857,22 @@
   const btnFeedEl = document.getElementById('btn-feed');
   const btnPlayEl = document.getElementById('btn-play');
   const btnPokeEl = document.getElementById('btn-poke');
+  const countPetEl = document.getElementById('count-pet');
+  const countFeedEl = document.getElementById('count-feed');
+  const countPlayEl = document.getElementById('count-play');
+  const countPokeEl = document.getElementById('count-poke');
 
+  // Pomodoro DOM
+  const uiPomoTitle = document.getElementById('ui-pomo-title');
+  const pomoModeFocusEl = document.getElementById('pomo-mode-focus');
+  const pomoModeShortEl = document.getElementById('pomo-mode-short');
+  const pomoModeLongEl = document.getElementById('pomo-mode-long');
+  const pomoDisplayEl = document.getElementById('pomo-display');
+  const btnPomoToggleEl = document.getElementById('btn-pomo-toggle');
+  const btnPomoResetEl = document.getElementById('btn-pomo-reset');
+  const pomoProgressFillEl = document.getElementById('pomo-progress-fill');
+
+  // Dialogue DOM
   const speakerNameEl = document.getElementById('dialogue-speaker');
   const dialogueTextEl = document.getElementById('dialogue-text');
   const btnMeowNowEl = document.getElementById('btn-meow-now');
@@ -632,7 +884,7 @@
   const chatInputEl = document.getElementById('chat-input');
   const btnSendChatEl = document.getElementById('btn-send-chat');
 
-  // Prompt 回覆語音播報 Card DOM
+  // Voice Reader DOM (Auto-Read default OFF, no redundant prompt textarea)
   const uiPromptTitle = document.getElementById('ui-prompt-title');
   const uiAutoReadLabel = document.getElementById('ui-auto-read-label');
   const uiVoiceLabel = document.getElementById('ui-voice-label');
@@ -640,35 +892,169 @@
   const uiLlmLabel = document.getElementById('ui-llm-label');
   const uiBtnRead = document.getElementById('ui-btn-read');
   const uiBtnStop = document.getElementById('ui-btn-stop');
-  const uiBtnFetch = document.getElementById('ui-btn-fetch');
 
   const toggleAutoReadEl = document.getElementById('toggle-auto-read');
   const selectVoiceEl = document.getElementById('select-voice');
   const timbreBadgeEl = document.getElementById('timbre-badge');
   const checkUseLlmEl = document.getElementById('check-use-llm');
   const ttsStatusPillEl = document.getElementById('tts-status-pill');
-  const promptReplyBoxEl = document.getElementById('prompt-reply-box');
   const btnReadPromptEl = document.getElementById('btn-read-prompt');
   const btnStopPromptEl = document.getElementById('btn-stop-prompt');
-  const btnFetchLatestEl = document.getElementById('btn-fetch-latest');
   const ttsAudioPlayer = document.getElementById('tts-audio-player');
-
   const sfxAudioPlayer = new Audio();
 
   function getUi() {
-    return UI_I18N[currentLang] || UI_I18N["zh-TW"];
+    return UI_I18N[uiLang] || UI_I18N.en;
   }
 
   function getCharData(key = currentCharKey) {
     const base = CHARACTERS[key] || CHARACTERS.hajimi;
-    const loc = base.i18n[currentLang] || base.i18n["zh-TW"];
+    const loc = base.i18n[uiLang] || base.i18n.en;
     return { base, loc };
   }
 
   // =========================================================================
-  // 2. 可愛粒子特效引擎 (HTML5 Canvas)
+  // 4. High-Res 2.5-Head-Tall Q-Chibi Pixel Art Engine + Mouse-Following Eyes
   // =========================================================================
-  const pCtx = particleCanvas.getContext('2d');
+  const FW = 64;
+  const FH = 80;
+  const ANIM_ROW_INDEX = { idle: 0, pet: 1, feed: 2, play: 3, poke: 4 };
+  const ANIM_FPS_MS = { idle: 420, pet: 190, feed: 210, play: 165, poke: 150 };
+  const BOB_TABLES = {
+    idle: [0, -1, 0, 1],
+    pet: [-1, -2, -1, 0],
+    feed: [0, -2, 0, -1],
+    play: [0, -4, -2, -5],
+    poke: [0, -2, 0, -1]
+  };
+
+  let currentAnim = 'idle';
+  let animFrame = 0;
+  let lastFrameAt = performance.now();
+  let eyeDx = 0;
+  let eyeDy = 0;
+  let isBlinking = false;
+  let nextBlinkAt = performance.now() + 2600 + Math.random() * 2400;
+
+  const loadedSheets = {};
+  for (const key of Object.keys(CHARACTERS)) {
+    const img = new Image();
+    const injected = window.__PET_PIXEL_SHEETS__ && window.__PET_PIXEL_SHEETS__[key];
+    img.src = injected || `pixel/${key}_sheet.png`;
+    loadedSheets[key] = img;
+  }
+
+  function updateEyeLookFromPointer(clientX, clientY) {
+    if (!pixelCanvas) return;
+    const rect = pixelCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const eyeCenterX = rect.left + rect.width * 0.5;
+    const eyeCenterY = rect.top + rect.height * 0.32;
+    const dx = clientX - eyeCenterX;
+    const dy = clientY - eyeCenterY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 14) {
+      eyeDx = 0;
+      eyeDy = 0;
+    } else {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      eyeDx = nx > 0.32 ? 1 : (nx < -0.32 ? -1 : 0);
+      eyeDy = ny > 0.36 ? 1 : (ny < -0.36 ? -1 : 0);
+    }
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    updateEyeLookFromPointer(e.clientX, e.clientY);
+  });
+
+  function drawDynamicPixelEyes(ctx, charKey, anim, frame) {
+    if (anim === 'pet') return; // Closed happy ^ ^ eyes baked on sheet
+    if (anim === 'poke' && frame % 2 === 1) return; // Flustered > < eyes baked on sheet
+
+    const base = CHARACTERS[charKey] || CHARACTERS.hajimi;
+    const bob = (BOB_TABLES[anim] || BOB_TABLES.idle)[frame] || 0;
+    const headY = base.headBaseY + bob;
+    const ey = headY + 13;
+    const cx = 32;
+
+    if (anim === 'idle' && isBlinking) {
+      ctx.fillStyle = '#22182b';
+      for (const side of [-1, 1]) {
+        const ex = cx + side * 6;
+        ctx.fillRect(ex - 3, ey, 7, 1);
+        ctx.fillRect(ex - 2, ey + 1, 5, 1);
+      }
+      return;
+    }
+
+    const [leftIris, rightIris] = base.eyeColors;
+    const ox = eyeDx;
+    const oy = eyeDy;
+
+    const eyes = [
+      { ex: cx - 6, color: leftIris },
+      { ex: cx + 6, color: rightIris }
+    ];
+
+    for (const { ex, color } of eyes) {
+      // Clamp iris inside 7x7 sclera box (ex-3..ex+3, ey-2..ey+3)
+      const ix = ex - 2 + ox;
+      const iy = ey - 1 + oy;
+      // Outer iris (4x4)
+      ctx.fillStyle = color;
+      ctx.fillRect(ix, iy, 4, 4);
+      // Pupil (2x2 centered inside iris)
+      ctx.fillStyle = '#1b1126';
+      ctx.fillRect(ix + 1, iy + 1, 2, 2);
+      // Crisp anime specular catchlight
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ix + (ox < 0 ? 0 : 1), iy, 1, 1);
+      if (anim === 'play' || anim === 'feed') {
+        ctx.fillRect(ix + 2, iy + 2, 1, 1);
+      }
+    }
+  }
+
+  function renderPixelCharacter(now) {
+    if (pixelCtx && pixelCanvas) {
+      const interval = ANIM_FPS_MS[currentAnim] || 380;
+      if (now - lastFrameAt >= interval) {
+        animFrame = (animFrame + 1) % 4;
+        lastFrameAt = now;
+      }
+
+      if (currentAnim === 'idle') {
+        if (!isBlinking && now >= nextBlinkAt) {
+          isBlinking = true;
+          nextBlinkAt = now + 130;
+        } else if (isBlinking && now >= nextBlinkAt) {
+          isBlinking = false;
+          nextBlinkAt = now + 2600 + Math.random() * 2600;
+        }
+      } else {
+        isBlinking = false;
+      }
+
+      pixelCtx.clearRect(0, 0, FW, FH);
+      pixelCtx.imageSmoothingEnabled = false;
+
+      const sheet = loadedSheets[currentCharKey];
+      if (sheet && sheet.complete && sheet.naturalWidth > 0) {
+        const animIdx = ANIM_ROW_INDEX[currentAnim] ?? 0;
+        const frameIndex = animIdx * 4 + animFrame;
+        pixelCtx.drawImage(sheet, frameIndex * FW, 0, FW, FH, 0, 0, FW, FH);
+        drawDynamicPixelEyes(pixelCtx, currentCharKey, currentAnim, animFrame);
+      }
+    }
+    requestAnimationFrame(renderPixelCharacter);
+  }
+  requestAnimationFrame(renderPixelCharacter);
+
+  // =========================================================================
+  // 5. Particle Effects Canvas
+  // =========================================================================
+  const pCtx = particleCanvas ? particleCanvas.getContext('2d') : null;
   let ambientParticles = [];
   let burstParticles = [];
 
@@ -698,7 +1084,7 @@
     };
   }
 
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 20; i++) {
     const p = createAmbientParticle();
     p.y = Math.random() * 310;
     ambientParticles.push(p);
@@ -732,29 +1118,26 @@
     ctx.quadraticCurveTo(x, y, x, y + r);
     ctx.quadraticCurveTo(x, y, x - r, y);
     ctx.quadraticCurveTo(x, y, x, y - r);
-    ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
-  function drawHeart(ctx, x, y, r, color, alpha) {
+  function drawHeart(ctx, x, y, s, color, alpha) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.fillStyle = color;
     ctx.beginPath();
-    const topCurveHeight = r * 0.3;
-    ctx.moveTo(x, y + topCurveHeight);
-    ctx.bezierCurveTo(x, y, x - r, y, x - r, y + topCurveHeight);
-    ctx.bezierCurveTo(x - r, y + (r + topCurveHeight) / 2, x, y + (r + topCurveHeight) / 1.2, x, y + r);
-    ctx.bezierCurveTo(x, y + (r + topCurveHeight) / 1.2, x + r, y + (r + topCurveHeight) / 2, x + r, y + topCurveHeight);
-    ctx.bezierCurveTo(x + r, y, x, y, x, y + topCurveHeight);
-    ctx.closePath();
+    ctx.moveTo(x, y + s * 0.3);
+    ctx.bezierCurveTo(x, y - s * 0.4, x - s, y - s * 0.4, x - s, y + s * 0.2);
+    ctx.bezierCurveTo(x - s, y + s * 0.7, x, y + s * 1.1, x, y + s * 1.3);
+    ctx.bezierCurveTo(x, y + s * 1.1, x + s, y + s * 0.7, x + s, y + s * 0.2);
+    ctx.bezierCurveTo(x + s, y - s * 0.4, x, y - s * 0.4, x, y + s * 0.3);
     ctx.fill();
     ctx.restore();
   }
 
   function renderParticles() {
-    if (pCtx) {
+    if (pCtx && particleCanvas) {
       const w = particleCanvas.width;
       const h = particleCanvas.height;
       pCtx.clearRect(0, 0, w, h);
@@ -765,7 +1148,6 @@
         p.x += p.vx + Math.sin(p.phase) * 0.25;
         p.y += p.vy;
         const twinkle = p.alpha * (0.65 + 0.35 * Math.sin(p.phase * 1.5));
-
         if (p.shape === 'star') drawStar(pCtx, p.x, p.y, p.size * 1.3, p.color, twinkle);
         else if (p.shape === 'heart') drawHeart(pCtx, p.x, p.y, p.size, p.color, twinkle);
         else {
@@ -799,7 +1181,7 @@
   requestAnimationFrame(renderParticles);
 
   // =========================================================================
-  // 3. 擬真貓叫合成器 + 三語預生成角色語音音效
+  // 6. Audio Synthesizer & Voice Language Independent Playback
   // =========================================================================
   let audioCtx = null;
   function getAudioContext() {
@@ -811,80 +1193,25 @@
     return audioCtx;
   }
 
-  function playFormantMeow(style = 'sweet') {
+  function playChime() {
     if (!soundEnabled) return;
     try {
       const ctx = getAudioContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      const pitchMult = currentCharKey === 'hajimi' ? 1.05 : (currentCharKey === 'claude' ? 0.93 : 0.97);
-      const duration = style === 'sweet' ? 0.55 : (style === 'happy' ? 0.42 : (style === 'playful' ? 0.35 : 0.48));
-
-      const osc = ctx.createOscillator();
-      const subOsc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      subOsc.type = 'triangle';
-
-      const vib = ctx.createOscillator();
-      const vibGain = ctx.createGain();
-      vib.frequency.setValueAtTime(style === 'hiss' ? 28 : 6.5, now);
-      vibGain.gain.setValueAtTime(style === 'hiss' ? 18 : 12, now);
-      vib.connect(vibGain);
-      vibGain.connect(osc.frequency);
-      vib.start(now);
-      vib.stop(now + duration);
-
-      if (style === 'sweet') {
-        osc.frequency.setValueAtTime(520 * pitchMult, now);
-        osc.frequency.exponentialRampToValueAtTime(880 * pitchMult, now + 0.14);
-        osc.frequency.exponentialRampToValueAtTime(760 * pitchMult, now + 0.35);
-        osc.frequency.exponentialRampToValueAtTime(490 * pitchMult, now + duration);
-      } else if (style === 'happy') {
-        osc.frequency.setValueAtTime(580 * pitchMult, now);
-        osc.frequency.exponentialRampToValueAtTime(980 * pitchMult, now + 0.12);
-        osc.frequency.exponentialRampToValueAtTime(680 * pitchMult, now + duration);
-      } else if (style === 'playful') {
-        osc.frequency.setValueAtTime(640 * pitchMult, now);
-        osc.frequency.exponentialRampToValueAtTime(1060 * pitchMult, now + 0.15);
-        osc.frequency.exponentialRampToValueAtTime(820 * pitchMult, now + duration);
-      } else {
-        osc.frequency.setValueAtTime(750 * pitchMult, now);
-        osc.frequency.exponentialRampToValueAtTime(920 * pitchMult, now + 0.08);
-        osc.frequency.exponentialRampToValueAtTime(420 * pitchMult, now + duration);
-      }
-      subOsc.frequency.setValueAtTime(osc.frequency.value * 0.5, now);
-
-      const f1 = ctx.createBiquadFilter();
-      f1.type = 'bandpass';
-      f1.Q.setValueAtTime(4.5, now);
-      f1.frequency.setValueAtTime(420, now);
-      f1.frequency.exponentialRampToValueAtTime(1050, now + duration * 0.35);
-      f1.frequency.exponentialRampToValueAtTime(450, now + duration);
-
-      const f2 = ctx.createBiquadFilter();
-      f2.type = 'bandpass';
-      f2.Q.setValueAtTime(5.0, now);
-      f2.frequency.setValueAtTime(2400, now);
-      f2.frequency.exponentialRampToValueAtTime(1650, now + duration * 0.4);
-      f2.frequency.exponentialRampToValueAtTime(1000, now + duration);
-
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0.001, now);
-      env.gain.linearRampToValueAtTime(0.18, now + 0.05);
-      env.gain.exponentialRampToValueAtTime(0.12, now + duration * 0.7);
-      env.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc.connect(f1);
-      osc.connect(f2);
-      subOsc.connect(f1);
-      f1.connect(env);
-      f2.connect(env);
-      env.connect(ctx.destination);
-
-      osc.start(now);
-      subOsc.start(now);
-      osc.stop(now + duration);
-      subOsc.stop(now + duration);
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        g.gain.setValueAtTime(0.001, now + idx * 0.09);
+        g.gain.linearRampToValueAtTime(0.11, now + idx * 0.09 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.32);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.34);
+      });
     } catch (_) {}
   }
 
@@ -897,7 +1224,7 @@
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      const baseFreq = currentCharKey === 'hajimi' ? 760 : (currentCharKey === 'claude' ? 480 : 420);
+      const baseFreq = currentCharKey === 'hajimi' ? 760 : (currentCharKey === 'claude' ? 480 : (currentCharKey === 'grok' ? 620 : 440));
       osc.frequency.setValueAtTime(baseFreq + Math.random() * 110, now);
       osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, now + 0.04);
       gain.gain.setValueAtTime(0.025, now);
@@ -909,14 +1236,12 @@
     } catch (_) {}
   }
 
-  // 依據當前語言自動選擇對應語種的預生成角色語音 (zh-TW / en / ja)
-  function playCharacterVoiceClip(actionKey, fallbackMeowStyle = 'sweet') {
+  function playCharacterVoiceClip(actionKey) {
     if (!soundEnabled) return;
-    if (currentCharKey === 'hajimi' || actionKey === 'meow') {
-      playFormantMeow(fallbackMeowStyle);
-    }
-    const baseKey = actionKey === 'meow' ? 'hajimi_meow' : `${currentCharKey}_${actionKey}`;
-    const langPrefix = currentLang === 'en' ? 'en_' : (currentLang === 'ja' ? 'ja_' : '');
+    const baseAudioChar = CHARACTERS[currentCharKey].audioKey || 'hajimi';
+    const baseKey = actionKey === 'meow' ? 'hajimi_meow' : `${baseAudioChar}_${actionKey}`;
+    // Uses independent voiceLang (NOT uiLang)!
+    const langPrefix = voiceLang === 'en' ? 'en_' : (voiceLang === 'ja' ? 'ja_' : '');
     const clipKey = `${langPrefix}${baseKey}`;
     const audioMap = window.__PET_AUDIO__ || {};
     const audioUri = audioMap[clipKey] || audioMap[baseKey];
@@ -930,34 +1255,150 @@
         sfxAudioPlayer.onended = () => charStageEl.classList.remove('is-speaking');
         sfxAudioPlayer.play().catch(() => charStageEl.classList.remove('is-speaking'));
       } catch (_) {}
+    } else {
+      playTalkBlip();
     }
   }
 
   // =========================================================================
-  // 4. 語言切換 & 角色切換
+  // 7. Focus / Break Countdown Timer (Pomodoro)
   // =========================================================================
-  function applyLanguage(lang, shouldSpeakWelcome = true) {
+  const POMO_DURATIONS = {
+    focus: 25 * 60,
+    shortBreak: 5 * 60,
+    longBreak: 15 * 60
+  };
+  let pomoMode = 'focus';
+  let pomoTotalSec = POMO_DURATIONS.focus;
+  let pomoRemainingSec = POMO_DURATIONS.focus;
+  let pomoRunning = false;
+  let pomoTimerId = null;
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updatePomoUI() {
+    const ui = getUi();
+    pomoDisplayEl.textContent = formatMMSS(pomoRemainingSec);
+    pomoDisplayEl.classList.toggle('is-break', pomoMode !== 'focus');
+    const pct = pomoTotalSec > 0 ? Math.max(0, Math.min(100, (pomoRemainingSec / pomoTotalSec) * 100)) : 0;
+    pomoProgressFillEl.style.width = `${pct.toFixed(1)}%`;
+    btnPomoToggleEl.textContent = pomoRunning ? ui.pomoPause : ui.pomoStart;
+    document.querySelectorAll('.pomo-mode').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pomoMode === pomoMode);
+    });
+  }
+
+  function setPomoMode(mode) {
+    if (!POMO_DURATIONS[mode]) return;
+    stopPomoTimer();
+    pomoMode = mode;
+    pomoTotalSec = POMO_DURATIONS[mode];
+    pomoRemainingSec = pomoTotalSec;
+    updatePomoUI();
+  }
+
+  function stopPomoTimer() {
+    pomoRunning = false;
+    if (pomoTimerId !== null) {
+      clearInterval(pomoTimerId);
+      pomoTimerId = null;
+    }
+    updatePomoUI();
+  }
+
+  function onPomoComplete() {
+    const finishedMode = pomoMode;
+    stopPomoTimer();
+    playChime();
+    playCharacterVoiceClip('pet');
+    setAvatarAnim('play', 3200);
+    triggerParticleBurst(particleCanvas.width * 0.5, particleCanvas.height * 0.35);
+    spawnEmoji('🎉');
+    spawnEmoji('💖');
+    spawnEmoji('✨');
+
+    // Increase mood & affinity on countdown completion!
+    mood = Math.min(100, mood + 12);
+    affinity += 10;
+    updateMeters();
+
+    const { loc } = getCharData();
+    const line = finishedMode === 'focus' ? loc.pomoFocusDone : loc.pomoBreakDone;
+    speak(line);
+
+    // Prepare next cycle automatically
+    const nextMode = finishedMode === 'focus' ? 'shortBreak' : 'focus';
+    pomoMode = nextMode;
+    pomoTotalSec = POMO_DURATIONS[nextMode];
+    pomoRemainingSec = pomoTotalSec;
+    updatePomoUI();
+  }
+
+  function togglePomoTimer() {
+    if (pomoRunning) {
+      stopPomoTimer();
+      return;
+    }
+    if (pomoRemainingSec <= 0) {
+      pomoRemainingSec = pomoTotalSec;
+    }
+    pomoRunning = true;
+    updatePomoUI();
+    pomoTimerId = setInterval(() => {
+      pomoRemainingSec -= 1;
+      if (pomoRemainingSec <= 0) {
+        pomoRemainingSec = 0;
+        updatePomoUI();
+        onPomoComplete();
+      } else {
+        updatePomoUI();
+      }
+    }, 1000);
+  }
+
+  // Expose helper for automated QA verification of timer completion
+  window.__PET_TEST_FINISH_TIMER__ = () => {
+    pomoRemainingSec = 0;
+    onPomoComplete();
+  };
+
+  // =========================================================================
+  // 8. Separated UI Language & Voice Language + Character Switching
+  // =========================================================================
+  function applyUiLanguage(lang, shouldSpeakWelcome = false) {
     if (!UI_I18N[lang]) return;
-    currentLang = lang;
+    uiLang = lang;
     persistState();
 
     const ui = getUi();
     document.documentElement.lang = lang;
 
-    // 頂部語言按鈕樣式
-    document.querySelectorAll('.lang-pill').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.lang === lang);
+    document.querySelectorAll('.ui-lang-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.uiLang === uiLang);
     });
 
-    // 更新所有固定 UI 文字
-    uiSettingsLabel.textContent = ui.settings;
+    uiLangLabelEl.textContent = ui.uiLangLabel;
+    voiceLangLabelEl.textContent = ui.voiceLangLabel;
     tabHajimiEl.textContent = ui.tabHajimi;
     tabClaudeEl.textContent = ui.tabClaude;
     tabDragonEl.textContent = ui.tabDragon;
+    tabGrokEl.textContent = ui.tabGrok;
     uiLabelMood.textContent = ui.mood;
     uiLabelFood.textContent = ui.food;
     uiLabelAffinity.textContent = ui.affinity;
     charStageEl.title = ui.stageTitle;
+
+    uiPomoTitle.textContent = ui.pomoTitle;
+    pomoModeFocusEl.textContent = ui.pomoFocus;
+    pomoModeShortEl.textContent = ui.pomoShort;
+    pomoModeLongEl.textContent = ui.pomoLong;
+    btnPomoResetEl.textContent = ui.pomoReset;
+    updatePomoUI();
 
     btnMeowNowEl.textContent = ui.btnMeow;
     btnMuteEl.textContent = soundEnabled ? ui.btnSoundOn : ui.btnSoundOff;
@@ -972,32 +1413,45 @@
     uiVoiceLabel.textContent = ui.voiceLabel;
     uiTimbreLabel.textContent = ui.timbreLabel;
     uiLlmLabel.textContent = ui.llmLabel;
-    promptReplyBoxEl.placeholder = ui.promptPlaceholder;
     uiBtnRead.textContent = ui.btnRead;
     uiBtnStop.textContent = ui.btnStop;
-    uiBtnFetch.textContent = ui.btnFetch;
     ttsStatusPillEl.textContent = ui.statusIdle;
 
-    // 自動將 Prompt 語音選單切換為該語言的預設推薦語音
-    if (selectVoiceEl && ui.defaultVoice) {
-      selectVoiceEl.value = ui.defaultVoice;
-    }
-
-    // 刷新當前角色顯示與台詞
     switchCharacter(currentCharKey, shouldSpeakWelcome);
+  }
+
+  function applyVoiceLanguage(lang) {
+    if (!UI_I18N[lang]) return;
+    voiceLang = lang;
+    selectedVoice = UI_I18N[voiceLang].defaultVoice;
+    if (selectVoiceEl) {
+      selectVoiceEl.value = selectedVoice;
+    }
+    document.querySelectorAll('.voice-lang-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.voiceLang === voiceLang);
+    });
+    persistState();
+  }
+
+  function renderEventCounts() {
+    const c = eventCounts[currentCharKey] || { pet: 0, feed: 0, play: 0, poke: 0 };
+    countPetEl.textContent = String(c.pet);
+    countFeedEl.textContent = String(c.feed);
+    countPlayEl.textContent = String(c.play);
+    countPokeEl.textContent = String(c.poke);
   }
 
   function speak(text, isBubbleOnly = false) {
     if (!text) return;
-    const maxBubble = currentLang === 'en' ? 34 : 22;
-    bubbleTextEl.textContent = text.length > maxBubble ? text.slice(0, maxBubble - 2) + '…' : text;
+    const maxBubble = uiLang === 'en' ? 36 : 22;
+    bubbleTextEl.textContent = text.length > maxBubble ? text.slice(0, maxBubble - 1) + '…' : text;
     speechBubbleEl.style.display = 'block';
 
     if (!isBubbleOnly) {
       if (typewriterTimer) clearInterval(typewriterTimer);
-      dialogueTextEl.textContent = "";
+      dialogueTextEl.textContent = '';
       let idx = 0;
-      const speed = currentLang === 'en' ? 16 : 24;
+      const speed = uiLang === 'en' ? 15 : 22;
       typewriterTimer = setInterval(() => {
         if (idx < text.length) {
           dialogueTextEl.textContent += text[idx];
@@ -1013,19 +1467,26 @@
     }
 
     if (vscode) {
-      vscode.postMessage({ type: 'petSpoke', text: text, character: currentCharKey });
+      vscode.postMessage({ type: 'petSpoke', text, character: currentCharKey });
     }
   }
 
-  function setAvatarState(stateClass, duration = 2200) {
+  function setAvatarAnim(animName, duration = 2200) {
     if (stateResetTimer) clearTimeout(stateResetTimer);
+    currentAnim = animName;
+    animFrame = 0;
+    lastFrameAt = performance.now();
     charStageEl.classList.remove('state-normal', 'state-pet', 'state-feed', 'state-play', 'state-poke');
-    charStageEl.classList.add(stateClass);
+    charStageEl.classList.add(animName === 'idle' ? 'state-normal' : `state-${animName}`);
 
-    stateResetTimer = setTimeout(() => {
-      charStageEl.classList.remove('state-pet', 'state-feed', 'state-play', 'state-poke');
-      charStageEl.classList.add('state-normal');
-    }, duration);
+    if (animName !== 'idle') {
+      stateResetTimer = setTimeout(() => {
+        currentAnim = 'idle';
+        animFrame = 0;
+        charStageEl.classList.remove('state-pet', 'state-feed', 'state-play', 'state-poke');
+        charStageEl.classList.add('state-normal');
+      }, duration);
+    }
   }
 
   function spawnEmoji(emoji) {
@@ -1055,17 +1516,26 @@
   function getRandomDialogue(category) {
     const { loc } = getCharData();
     const list = loc.dialogues[category];
-    if (!list || list.length === 0) return "...";
+    if (!list || list.length === 0) return '...';
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  function incrementEvent(ev) {
+    if (!eventCounts[currentCharKey]) {
+      eventCounts[currentCharKey] = { pet: 0, feed: 0, play: 0, poke: 0 };
+    }
+    eventCounts[currentCharKey][ev] += 1;
+    renderEventCounts();
+    persistState();
+  }
+
   function handlePet() {
-    playCharacterVoiceClip('pet', 'sweet');
-    setAvatarState('state-pet', 2400);
+    incrementEvent('pet');
+    playCharacterVoiceClip('pet');
+    setAvatarAnim('pet', 2400);
     triggerParticleBurst(particleCanvas.width * 0.5, particleCanvas.height * 0.35);
     spawnEmoji('💖');
     spawnEmoji('✨');
-    if (currentCharKey === 'hajimi') spawnEmoji('🐾');
     mood += 10;
     affinity += 6;
     updateMeters();
@@ -1073,8 +1543,9 @@
   }
 
   function handleFeed() {
-    playCharacterVoiceClip('feed', 'happy');
-    setAvatarState('state-feed', 2400);
+    incrementEvent('feed');
+    playCharacterVoiceClip('feed');
+    setAvatarAnim('feed', 2400);
     triggerParticleBurst(particleCanvas.width * 0.5, particleCanvas.height * 0.5);
     spawnEmoji(CHARACTERS[currentCharKey].feedIcon);
     spawnEmoji('💕');
@@ -1086,8 +1557,9 @@
   }
 
   function handlePlay() {
-    playCharacterVoiceClip('play', 'playful');
-    setAvatarState('state-play', 2400);
+    incrementEvent('play');
+    playCharacterVoiceClip('play');
+    setAvatarAnim('play', 2400);
     triggerParticleBurst(particleCanvas.width * 0.5, particleCanvas.height * 0.45);
     spawnEmoji(CHARACTERS[currentCharKey].playIcon);
     spawnEmoji('⭐');
@@ -1099,11 +1571,11 @@
   }
 
   function handlePoke() {
-    playCharacterVoiceClip('poke', 'hiss');
-    setAvatarState('state-poke', 2400);
+    incrementEvent('poke');
+    playCharacterVoiceClip('poke');
+    setAvatarAnim('poke', 2200);
     triggerParticleBurst(particleCanvas.width * 0.5, particleCanvas.height * 0.4);
     spawnEmoji('💢');
-    if (currentCharKey === 'hajimi') spawnEmoji('💨');
     mood = Math.max(0, mood - 3);
     affinity += 2;
     updateMeters();
@@ -1118,7 +1590,7 @@
     const { base, loc } = getCharData(key);
     const ui = getUi();
 
-    document.querySelectorAll('.char-tab').forEach(tab => {
+    document.querySelectorAll('.char-tab').forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.char === key);
     });
 
@@ -1130,33 +1602,41 @@
     charAuraEl.style.background = base.auraColor;
     chatInputEl.placeholder = ui.chatPlaceholder(loc.shortName);
 
-    btnPetEl.innerHTML = `<span class="btn-icon">🐾</span> <span>${loc.btnLabels.pet}</span>`;
-    btnFeedEl.innerHTML = `<span class="btn-icon">${base.feedIcon}</span> <span>${loc.btnLabels.feed}</span>`;
-    btnPlayEl.innerHTML = `<span class="btn-icon">${base.playIcon}</span> <span>${loc.btnLabels.play}</span>`;
-    btnPokeEl.innerHTML = `<span class="btn-icon">💬</span> <span>${loc.btnLabels.poke}</span>`;
+    const lblPet = document.getElementById('label-pet');
+    const lblFeed = document.getElementById('label-feed');
+    const lblPlay = document.getElementById('label-play');
+    const lblPoke = document.getElementById('label-poke');
+    if (lblPet) lblPet.textContent = loc.btnLabels.pet;
+    if (lblFeed) lblFeed.textContent = loc.btnLabels.feed;
+    if (lblPlay) lblPlay.textContent = loc.btnLabels.play;
+    if (lblPoke) lblPoke.textContent = loc.btnLabels.poke;
 
-    const avatarUri = (window.__PET_ASSETS__ && window.__PET_ASSETS__[key]) ? window.__PET_ASSETS__[key] : base.avatarSrc;
-    charImgEl.src = avatarUri;
+    const feedIconSpan = btnFeedEl.querySelector('.btn-icon');
+    const playIconSpan = btnPlayEl.querySelector('.btn-icon');
+    if (feedIconSpan) feedIconSpan.textContent = base.feedIcon;
+    if (playIconSpan) playIconSpan.textContent = base.playIcon;
+
+    renderEventCounts();
 
     ambientParticles = [];
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 20; i++) {
       const p = createAmbientParticle();
       p.y = Math.random() * (particleCanvas.height || 310);
       ambientParticles.push(p);
     }
 
-    setAvatarState('state-normal', 1000);
+    setAvatarAnim('idle', 0);
     if (shouldSpeak) {
       speak(loc.dialogues.welcome);
     }
   }
 
   // =========================================================================
-  // 5. Prompt 回覆語音播報 Card
+  // 9. Voice Reader (Auto-Read default OFF, reads lastSyncedReply or current dialogue)
   // =========================================================================
   function requestTtsRead(textToRead) {
     const ui = getUi();
-    const text = (textToRead !== undefined ? textToRead : promptReplyBoxEl.value).trim();
+    const text = (textToRead !== undefined ? textToRead : (lastSyncedReply || dialogueTextEl.textContent || '')).trim();
     if (!text) {
       speak(ui.emptyPromptWarn);
       return;
@@ -1164,14 +1644,14 @@
     if (!vscode) return;
 
     ttsStatusPillEl.textContent = ui.statusSynth;
-    ttsStatusPillEl.style.color = "#FDE047";
+    ttsStatusPillEl.style.color = '#FDE047';
 
     vscode.postMessage({
       type: 'synthesizeTts',
-      text: text,
+      text,
       voice: selectVoiceEl.value,
       character: currentCharKey,
-      lang: currentLang,
+      lang: voiceLang,
       useLlm: checkUseLlmEl.checked
     });
   }
@@ -1183,27 +1663,43 @@
       sfxAudioPlayer.pause();
       charStageEl.classList.remove('is-speaking');
       ttsStatusPillEl.textContent = getUi().statusStopped;
-      ttsStatusPillEl.style.color = "#D1C9E8";
+      ttsStatusPillEl.style.color = '#D1C9E8';
     } catch (_) {}
   }
 
-  btnReadPromptEl.addEventListener('click', () => requestTtsRead(promptReplyBoxEl.value));
-  btnStopPromptEl.addEventListener('click', stopTtsAudio);
-  btnFetchLatestEl.addEventListener('click', () => {
-    if (vscode) {
-      ttsStatusPillEl.textContent = getUi().statusFetching;
-      vscode.postMessage({ type: 'fetchLatestPromptReply', autoRead: false });
-    }
-  });
-
   // =========================================================================
-  // 6. 事件綁定與訊息監聽
+  // 10. Event Bindings
   // =========================================================================
-  document.querySelectorAll('.lang-pill').forEach(btn => {
+  document.querySelectorAll('.ui-lang-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
-      applyLanguage(btn.dataset.lang, true);
+      applyUiLanguage(btn.dataset.uiLang, true);
     });
   });
+
+  document.querySelectorAll('.voice-lang-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyVoiceLanguage(btn.dataset.voiceLang);
+    });
+  });
+
+  if (toggleAutoReadEl) {
+    toggleAutoReadEl.checked = autoReadEnabled;
+    toggleAutoReadEl.addEventListener('change', () => {
+      autoReadEnabled = Boolean(toggleAutoReadEl.checked);
+      persistState();
+    });
+  }
+
+  if (selectVoiceEl) {
+    selectVoiceEl.value = selectedVoice;
+    selectVoiceEl.addEventListener('change', () => {
+      selectedVoice = selectVoiceEl.value;
+      persistState();
+    });
+  }
+
+  btnReadPromptEl.addEventListener('click', () => requestTtsRead());
+  btnStopPromptEl.addEventListener('click', stopTtsAudio);
 
   btnPetEl.addEventListener('click', handlePet);
   btnFeedEl.addEventListener('click', handleFeed);
@@ -1217,19 +1713,24 @@
     else handlePoke();
   });
 
-  document.querySelectorAll('.char-tab').forEach(tab => {
+  document.querySelectorAll('.char-tab').forEach((tab) => {
     tab.addEventListener('click', () => switchCharacter(tab.dataset.char, true));
   });
 
+  document.querySelectorAll('.pomo-mode').forEach((btn) => {
+    btn.addEventListener('click', () => setPomoMode(btn.dataset.pomoMode));
+  });
+  btnPomoToggleEl.addEventListener('click', togglePomoTimer);
+  btnPomoResetEl.addEventListener('click', () => setPomoMode(pomoMode));
+
   btnMeowNowEl.addEventListener('click', () => {
-    playCharacterVoiceClip('meow', 'sweet');
-    spawnEmoji('🐱');
+    playCharacterVoiceClip('meow');
     spawnEmoji('🎵');
     speak(getCharData().loc.meowLine);
   });
 
   btnRandomChatEl.addEventListener('click', () => {
-    playFormantMeow('happy');
+    playTalkBlip();
     speak(getRandomDialogue('chat'));
   });
 
@@ -1240,18 +1741,18 @@
     btnMuteEl.textContent = soundEnabled ? ui.btnSoundOn : ui.btnSoundOff;
   });
 
-  document.querySelectorAll('.chip-tag').forEach(chip => {
+  document.querySelectorAll('.chip-tag').forEach((chip) => {
     chip.addEventListener('click', () => {
       const action = chip.dataset.action;
       const { loc } = getCharData();
       if (action === 'fortune') {
-        playFormantMeow('happy');
+        playTalkBlip();
         speak(getRandomDialogue('fortune'));
       } else if (action === 'joke') {
-        playFormantMeow('playful');
+        playTalkBlip();
         speak(loc.joke);
       } else if (action === 'cheer') {
-        playCharacterVoiceClip('pet', 'sweet');
+        playCharacterVoiceClip('pet');
         speak(loc.cheer);
       }
     });
@@ -1260,11 +1761,11 @@
   function handleCustomChat() {
     const val = chatInputEl.value.trim();
     if (!val) return;
-    chatInputEl.value = "";
-    playFormantMeow('sweet');
+    chatInputEl.value = '';
+    playTalkBlip();
     const reply = getCharData().loc.customReply(val);
     speak(reply);
-    if (toggleAutoReadEl && toggleAutoReadEl.checked) {
+    if (autoReadEnabled) {
       requestTtsRead(reply);
     }
   }
@@ -1286,20 +1787,20 @@
       case 'switchChar': switchCharacter(message.character, true); break;
       case 'newPromptReply':
         if (message.text) {
-          promptReplyBoxEl.value = message.text;
-          if (toggleAutoReadEl.checked || message.forceRead) {
+          lastSyncedReply = message.text;
+          if (autoReadEnabled || message.forceRead) {
             requestTtsRead(message.text);
           } else {
             ttsStatusPillEl.textContent = ui.statusSynced;
-            ttsStatusPillEl.style.color = "#38BDF8";
+            ttsStatusPillEl.style.color = '#38BDF8';
           }
         }
         break;
       case 'ttsAudioReady':
         if (message.ok && message.audioDataUri) {
-          const llmTag = message.usedLocalLlm ? "Local LLM + FFmpeg" : "FFmpeg TTS";
+          const llmTag = message.usedLocalLlm ? 'Local LLM + FFmpeg' : 'FFmpeg TTS';
           ttsStatusPillEl.textContent = `🔊 ${llmTag}`;
-          ttsStatusPillEl.style.color = "#34D399";
+          ttsStatusPillEl.style.color = '#34D399';
           if (message.spokenText) speak(message.spokenText);
           if (soundEnabled) {
             try {
@@ -1316,7 +1817,7 @@
           }
         } else {
           ttsStatusPillEl.textContent = ui.statusFail;
-          ttsStatusPillEl.style.color = "#F87171";
+          ttsStatusPillEl.style.color = '#F87171';
         }
         break;
     }
@@ -1327,13 +1828,11 @@
     updateMeters();
   }, 45000);
 
-  // 初始化
+  // Initialize
   updateMeters();
-  applyLanguage(currentLang, true);
-
-  if (vscode) {
-    setTimeout(() => {
-      vscode.postMessage({ type: 'fetchLatestPromptReply', autoRead: false });
-    }, 600);
-  }
+  document.querySelectorAll('.voice-lang-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.voiceLang === voiceLang);
+  });
+  if (selectVoiceEl) selectVoiceEl.value = selectedVoice;
+  applyUiLanguage(uiLang, true);
 })();

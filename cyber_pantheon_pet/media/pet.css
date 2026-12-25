@@ -34,7 +34,7 @@ body {
   gap: 10px;
 }
 
-/* 0. 頂部 Setting 列 (Top Settings Bar) */
+/* 0. Top Settings Bar (Separated UI Text Language & Voice Language) */
 .top-settings-bar {
   background: rgba(24, 19, 38, 0.88);
   backdrop-filter: blur(10px);
@@ -42,20 +42,30 @@ body {
   border-radius: 10px;
   padding: 6px 10px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
 }
 
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
 .settings-title {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--gemini-cyan);
   display: flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+}
+
+.settings-title.voice-title {
+  color: #f9a8d4;
 }
 
 .settings-controls {
@@ -165,11 +175,11 @@ body {
   50% { opacity: 0.5; transform: scale(0.85); }
 }
 
-/* 角色切換分頁 */
+/* 4-Character Selector Tabs */
 .char-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
   margin-top: 2px;
 }
 
@@ -313,6 +323,23 @@ body {
   z-index: 2;
 }
 
+.pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
 .char-avatar {
   max-width: 92%;
   max-height: 275px;
@@ -325,7 +352,24 @@ body {
   transition: filter 0.3s ease;
 }
 
-.character-stage:hover .char-avatar {
+.character-stage:hover .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
 }
 
@@ -335,7 +379,24 @@ body {
 }
 
 /* 互動狀態動畫 */
-.state-pet .char-avatar {
+.state-pet .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   animation: petWiggle 0.65s ease-in-out infinite;
 }
 @keyframes petWiggle {
@@ -344,7 +405,24 @@ body {
   75% { transform: rotate(4deg) translateY(-4px) scale(1.04); }
 }
 
-.state-feed .char-avatar {
+.state-feed .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   animation: feedBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
 }
 @keyframes feedBounce {
@@ -352,7 +430,24 @@ body {
   100% { transform: translateY(-10px) scale(1.03, 1.05); }
 }
 
-.state-play .char-avatar {
+.state-play .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   animation: playJump 0.55s ease-in-out infinite;
 }
 @keyframes playJump {
@@ -361,7 +456,24 @@ body {
   65% { transform: translateY(-8px) rotate(6deg) scale(1.04); }
 }
 
-.state-poke .char-avatar {
+.state-poke .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   animation: pokeShake 0.14s ease-in-out infinite;
 }
 @keyframes pokeShake {
@@ -370,7 +482,24 @@ body {
   75% { transform: translateX(6px) rotate(2deg); }
 }
 
-.is-speaking .char-avatar {
+.is-speaking .pet-pixel-canvas {
+  width: 208px;
+  height: 260px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 12px rgba(251, 114, 153, 0.25));
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.character-stage:hover .pet-pixel-canvas {
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 16px rgba(251, 114, 153, 0.45));
+}
+
+.is-speaking .pet-pixel-canvas {
+  filter: drop-shadow(0 0 14px rgba(0, 242, 254, 0.55)) drop-shadow(0 0 22px rgba(251, 114, 153, 0.55));
+}
+
+.char-avatar {
   animation: speakingPulse 0.45s ease-in-out infinite alternate;
 }
 @keyframes speakingPulse {
@@ -443,18 +572,175 @@ body {
   background: var(--gemini-card);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
-  padding: 9px 8px;
+  padding: 8px 10px;
   color: #FFFFFF;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.btn-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(14, 11, 23, 0.72);
+  color: #fde047;
+  border: 1px solid rgba(253, 224, 71, 0.35);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* 4. Focus / Break Countdown Timer (Pomodoro Card) */
+.pomodoro-card {
+  background: linear-gradient(145deg, rgba(30, 22, 50, 0.9), rgba(20, 15, 36, 0.92));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(139, 92, 246, 0.38);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+}
+
+.pomo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pomo-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c4b5fd;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pomo-modes {
+  display: inline-flex;
+  gap: 3px;
+  background: rgba(14, 11, 23, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.pomo-mode {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-sub);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.pomo-mode.active {
+  background: linear-gradient(135deg, var(--gemini-purple), var(--bili-pink));
+  color: #FFFFFF;
+}
+
+.pomo-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pomo-display {
+  font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', monospace;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #FFFFFF;
+  text-shadow: 0 0 12px rgba(0, 242, 254, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.pomo-display.is-break {
+  color: #34d399;
+  text-shadow: 0 0 12px rgba(52, 211, 153, 0.45);
+}
+
+.pomo-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-pomo-primary {
+  background: linear-gradient(135deg, var(--gemini-cyan), var(--gemini-purple));
+  border: none;
+  border-radius: 8px;
+  color: #0f0a1d;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.btn-pomo-primary:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn-pomo-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: var(--text-sub);
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.btn-pomo-secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.pomo-progress-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.pomo-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gemini-cyan), var(--bili-pink));
+  border-radius: 4px;
+  transition: width 0.35s linear;
 }
 
 .btn-action:hover {

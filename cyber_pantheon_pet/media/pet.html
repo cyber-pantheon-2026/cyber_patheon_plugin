@@ -4,61 +4,73 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src __CSP_SOURCE__ https: http: data: blob:; media-src __CSP_SOURCE__ https: http: data: blob:; style-src __CSP_SOURCE__ 'unsafe-inline'; script-src __CSP_SOURCE__ 'unsafe-inline'; font-src __CSP_SOURCE__ https: data:;">
-  <title>Cyber Pantheon Pet — AI Gijinka Desktop Companion</title>
+  <title>Cyber Pantheon Pet — AI Pixel Companion</title>
   <link rel="stylesheet" href="pet.css">
 </head>
 <body>
 
-  <!-- 0. Top Settings Bar (EN / 繁中 / 日本語) -->
+  <!-- 0. Top Settings Bar (Separated UI Text Language & Voice Language) -->
   <nav class="top-settings-bar" aria-label="Settings">
-    <div class="settings-title">
-      <span>⚙️</span>
-      <span id="ui-settings-label">Settings</span>
+    <div class="settings-row">
+      <div class="settings-title">
+        <span>⚙️</span>
+        <span id="ui-lang-label">UI Language</span>
+      </div>
+      <div class="lang-pills" role="group" aria-label="UI Language">
+        <button class="lang-pill ui-lang-pill active" data-ui-lang="en">EN</button>
+        <button class="lang-pill ui-lang-pill" data-ui-lang="zh-TW">繁中</button>
+        <button class="lang-pill ui-lang-pill" data-ui-lang="ja">日本語</button>
+      </div>
     </div>
-    <div class="settings-controls">
-      <div class="lang-pills" role="group" aria-label="Language">
-        <button class="lang-pill active" data-lang="en">EN</button>
-        <button class="lang-pill" data-lang="zh-TW">繁中</button>
-        <button class="lang-pill" data-lang="ja">日本語</button>
+    <div class="settings-row">
+      <div class="settings-title voice-title">
+        <span>🔊</span>
+        <span id="voice-lang-label">Voice Language</span>
+      </div>
+      <div class="lang-pills" role="group" aria-label="Voice Language">
+        <button class="lang-pill voice-lang-pill active" data-voice-lang="en">EN</button>
+        <button class="lang-pill voice-lang-pill" data-voice-lang="zh-TW">繁中</button>
+        <button class="lang-pill voice-lang-pill" data-voice-lang="ja">日本語</button>
       </div>
     </div>
   </nav>
 
-  <!-- 1. 狀態欄 (Top Status Bar) -->
+  <!-- 1. Top Status Bar -->
   <header class="status-card">
     <div class="status-header">
       <div class="pet-identity">
-        <span id="pet-name" class="pet-name">哈基米 (Gemini)</span>
-        <span id="pet-badge" class="pet-badge">🐱 元氣傲嬌貓娘</span>
+        <span id="pet-name" class="pet-name">Hajimi (Gemini)</span>
+        <span id="pet-badge" class="pet-badge">✨ Starry Companion</span>
       </div>
-      <div id="pet-status" class="status-online">貓咪營業中喵～</div>
+      <div id="pet-status" class="status-online">Online</div>
     </div>
 
-    <!-- 角色切換分頁 -->
+    <!-- 4-Character Selector Tabs -->
     <div class="char-tabs">
-      <button class="char-tab active" data-char="hajimi" id="tab-hajimi">✨ 哈基米 (Gemini)</button>
-      <button class="char-tab" data-char="claude" id="tab-claude">☕ 小克 (Claude)</button>
-      <button class="char-tab" data-char="dragon" id="tab-dragon">🐉 龍娘 (ChatGPT)</button>
+      <button class="char-tab active" data-char="hajimi" id="tab-hajimi">✨ Gemini</button>
+      <button class="char-tab" data-char="claude" id="tab-claude">🌻 Claude</button>
+      <button class="char-tab" data-char="dragon" id="tab-dragon">🐉 ChatGPT</button>
+      <button class="char-tab" data-char="grok" id="tab-grok">🖤 Grok</button>
     </div>
 
-    <!-- 狀態進度條 (心情、飽食、羈絆) -->
+    <!-- Meters (Mood, Satiety, Bond) -->
     <div class="meters-grid">
       <div class="meter-item">
-        <span class="meter-label" id="ui-label-mood">💖 心情</span>
+        <span class="meter-label" id="ui-label-mood">💖 Mood</span>
         <div class="meter-track">
           <div id="meter-mood" class="meter-fill fill-mood" style="width: 100%;"></div>
         </div>
         <span id="val-mood" class="meter-val">100%</span>
       </div>
       <div class="meter-item">
-        <span class="meter-label" id="ui-label-food">🐟 飽食</span>
+        <span class="meter-label" id="ui-label-food">🐟 Satiety</span>
         <div class="meter-track">
           <div id="meter-food" class="meter-fill fill-food" style="width: 85%;"></div>
         </div>
         <span id="val-food" class="meter-val">85%</span>
       </div>
       <div class="meter-item">
-        <span class="meter-label" id="ui-label-affinity">⭐ 羈絆</span>
+        <span class="meter-label" id="ui-label-affinity">⭐ Bond</span>
         <div class="meter-track">
           <div id="meter-affinity" class="meter-fill fill-affinity" style="width: 52%;"></div>
         </div>
@@ -67,102 +79,126 @@
     </div>
   </header>
 
-  <!-- 2. 人物圖片展示區 (去背立繪 + 可愛粒子特效 Canvas) -->
-  <main id="char-stage" class="character-stage state-normal" title="點擊上半身摸摸頭，點擊下半身戳戳反應！">
-    <!-- 背景光暈與粒子畫布 -->
+  <!-- 2. High-Res 2.5-Head-Tall Q-Chibi Pixel Art Stage + Eye Tracking + Particles -->
+  <main id="char-stage" class="character-stage state-normal" title="Click upper body to pet, lower body to poke!">
     <div id="char-aura" class="char-aura"></div>
     <canvas id="particle-canvas" class="particle-canvas"></canvas>
 
-    <!-- 頭頂懸浮對話氣泡 -->
+    <!-- Floating Speech Bubble -->
     <div id="speech-bubble" class="speech-bubble">
-      <span id="bubble-text">喵嗚～快來摸摸頭！</span>
+      <span id="bubble-text">Welcome back!</span>
     </div>
 
-    <!-- 去背角色立繪圖片 -->
+    <!-- Pixel Art Character Canvas (64x80 logical px scaled crisply with mouse-following eyes) -->
     <div class="char-img-wrapper">
-      <img id="char-img" class="char-avatar" src="hajimi.png" alt="桌寵角色立繪" draggable="false" />
+      <canvas id="pet-pixel-canvas" class="pet-pixel-canvas" width="64" height="80" aria-label="Pixel Art Pet"></canvas>
     </div>
   </main>
 
-  <!-- 3. 互動四按鈕區 (Interaction 4-Buttons Grid) -->
+  <!-- 3. Interaction 4-Buttons Grid with Per-Character Independent Event Counts -->
   <section class="actions-grid">
     <button id="btn-pet" class="btn-action btn-pet">
-      <span class="btn-icon">🐾</span> <span id="label-pet">摸摸頭</span>
+      <span class="btn-main"><span class="btn-icon">🐾</span> <span id="label-pet">Headpat</span></span>
+      <span class="btn-count" id="count-pet" title="Count">0</span>
     </button>
     <button id="btn-feed" class="btn-action btn-feed">
-      <span class="btn-icon">🐟</span> <span id="label-feed">餵小魚乾</span>
+      <span class="btn-main"><span class="btn-icon">🐟</span> <span id="label-feed">Feed</span></span>
+      <span class="btn-count" id="count-feed" title="Count">0</span>
     </button>
     <button id="btn-play" class="btn-action btn-play">
-      <span class="btn-icon">🪄</span> <span id="label-play">逗貓棒</span>
+      <span class="btn-main"><span class="btn-icon">🪄</span> <span id="label-play">Play</span></span>
+      <span class="btn-count" id="count-play" title="Count">0</span>
     </button>
     <button id="btn-poke" class="btn-action btn-poke">
-      <span class="btn-icon">💬</span> <span id="label-poke">戳戳/哈氣</span>
+      <span class="btn-main"><span class="btn-icon">💬</span> <span id="label-poke">Poke</span></span>
+      <span class="btn-count" id="count-poke" title="Count">0</span>
     </button>
   </section>
 
-  <!-- 4. 說話台詞框 (Dialogue / Speech Box) -->
+  <!-- 4. Focus / Break Countdown Timer (Pomodoro) -->
+  <section class="pomodoro-card" aria-label="Focus and Break Timer">
+    <div class="pomo-header">
+      <div class="pomo-title">
+        <span>⏱️</span>
+        <span id="ui-pomo-title">Focus Timer</span>
+      </div>
+      <div class="pomo-modes" role="group" aria-label="Timer Mode">
+        <button class="pomo-mode active" data-pomo-mode="focus" id="pomo-mode-focus">Focus 25m</button>
+        <button class="pomo-mode" data-pomo-mode="shortBreak" id="pomo-mode-short">Break 5m</button>
+        <button class="pomo-mode" data-pomo-mode="longBreak" id="pomo-mode-long">Rest 15m</button>
+      </div>
+    </div>
+    <div class="pomo-body">
+      <div id="pomo-display" class="pomo-display">25:00</div>
+      <div class="pomo-actions">
+        <button id="btn-pomo-toggle" class="btn-pomo-primary">▶ Start</button>
+        <button id="btn-pomo-reset" class="btn-pomo-secondary">↺ Reset</button>
+      </div>
+    </div>
+    <div class="pomo-progress-track">
+      <div id="pomo-progress-fill" class="pomo-progress-fill" style="width: 100%;"></div>
+    </div>
+  </section>
+
+  <!-- 5. Dialogue / Speech Box -->
   <section class="dialogue-card">
     <div class="dialogue-header">
       <div class="dialogue-speaker">
-        <span>💬</span> <span id="dialogue-speaker">哈基米 (Gemini)</span>
+        <span>💬</span> <span id="dialogue-speaker">Hajimi (Gemini)</span>
       </div>
       <div class="dialogue-controls">
-        <button id="btn-meow-now" class="btn-tool" title="Meow">🐱 喵一聲</button>
-        <button id="btn-mute" class="btn-tool" title="Audio">🔊 聲音</button>
-        <button id="btn-random-chat" class="btn-tool" title="Chat">🎲 閒聊</button>
+        <button id="btn-meow-now" class="btn-tool" title="Voice">🎵 Voice</button>
+        <button id="btn-mute" class="btn-tool" title="Audio">🔊 Sound</button>
+        <button id="btn-random-chat" class="btn-tool" title="Chat">🎲 Chat</button>
       </div>
     </div>
 
-    <!-- 動態打字機台詞 -->
     <div id="dialogue-text" class="dialogue-body">
-      喵嗚～歡迎主人！本哈基米今天也在努力營業喵！快來摸摸頭～
+      Welcome back! Ready to code together today!
     </div>
 
-    <!-- 快捷互動標籤 -->
     <div class="extra-chips">
-      <span class="chip-tag" data-action="fortune" id="chip-fortune">🔮 測今日運勢</span>
-      <span class="chip-tag" data-action="joke" id="chip-joke">😆 講冷笑話</span>
-      <span class="chip-tag" data-action="cheer" id="chip-cheer">💖 求誇誇打氣</span>
+      <span class="chip-tag" data-action="fortune" id="chip-fortune">🔮 Daily Fortune</span>
+      <span class="chip-tag" data-action="joke" id="chip-joke">😆 Tell a Joke</span>
+      <span class="chip-tag" data-action="cheer" id="chip-cheer">💖 Cheer Me Up</span>
     </div>
 
-    <!-- 對話輸入列 -->
     <div class="chat-input-row">
-      <input type="text" id="chat-input" class="chat-input" placeholder="對哈基米說點什麼喵..." maxlength="80">
-      <button id="btn-send-chat" class="btn-send">發送</button>
+      <input type="text" id="chat-input" class="chat-input" placeholder="Say something..." maxlength="80">
+      <button id="btn-send-chat" class="btn-send">Send</button>
     </div>
   </section>
 
-  <!-- 5. Prompt 回覆語音播報 Card Element (Local LLM + FFmpeg 專屬聲線) -->
+  <!-- 6. Voice Reader Card (Auto-Read Default OFF, Redundant Prompt Capture Box Removed) -->
   <section class="prompt-reader-card">
     <div class="prompt-card-header">
       <div class="prompt-card-title">
-        <span>🎙️</span> <span id="ui-prompt-title">Prompt 回覆語音播報</span>
+        <span>🎙️</span> <span id="ui-prompt-title">Voice Reader</span>
       </div>
-      <label class="toggle-switch" title="Auto-read latest Prompt replies">
-        <input type="checkbox" id="toggle-auto-read" checked>
+      <label class="toggle-switch" title="Auto-read latest replies">
+        <input type="checkbox" id="toggle-auto-read">
         <span class="toggle-slider"></span>
-        <span class="toggle-label" id="ui-auto-read-label">自動念</span>
+        <span class="toggle-label" id="ui-auto-read-label">Auto-Read</span>
       </label>
     </div>
 
-    <!-- 語音選擇 (中 / 英 / 日，與聲線獨立) & 當前角色專屬聲線展示 -->
     <div class="voice-config-grid">
       <div class="voice-row">
-        <label for="select-voice" class="voice-label" id="ui-voice-label">🗣️ 選擇語音</label>
+        <label for="select-voice" class="voice-label" id="ui-voice-label">🗣️ Voice</label>
         <select id="select-voice" class="voice-select">
+          <optgroup label="🇺🇸 / 🇬🇧 English Voices">
+            <option value="en-US-AnaNeural">🎀 US Ana (Cute Anime)</option>
+            <option value="en-US-AvaNeural" selected>✨ US Ava (Bright &amp; Warm)</option>
+            <option value="en-US-EmmaNeural">☕ US Emma (Gentle &amp; Smooth)</option>
+            <option value="en-US-JennyNeural">💬 US Jenny (Natural)</option>
+            <option value="en-GB-HollieNeural">🇬🇧 UK Hollie (British)</option>
+          </optgroup>
           <optgroup label="🇹🇼 / 🇨🇳 中文語音">
-            <option value="zh-TW-HsiaoChenNeural" selected>🇹🇼 台灣曉臻 (甜美自然)</option>
+            <option value="zh-TW-HsiaoChenNeural">🇹🇼 台灣曉臻 (甜美自然)</option>
             <option value="zh-TW-HsiaoYuNeural">🇹🇼 台灣曉雨 (溫雅知性)</option>
             <option value="zh-CN-XiaoyiNeural">🌸 動漫曉伊 (活潑少女)</option>
             <option value="zh-CN-XiaoxiaoNeural">💫 柔美曉曉 (溫柔大姊姊)</option>
             <option value="zh-HK-HiuGaaiNeural">🇭🇰 香港曉佳 (溫婉動聽)</option>
-          </optgroup>
-          <optgroup label="🇺🇸 / 🇬🇧 English Voices">
-            <option value="en-US-AnaNeural">🎀 US Ana (Cute Anime)</option>
-            <option value="en-US-AvaNeural">✨ US Ava (Bright &amp; Warm)</option>
-            <option value="en-US-EmmaNeural">☕ US Emma (Gentle &amp; Smooth)</option>
-            <option value="en-US-JennyNeural">💬 US Jenny (Natural)</option>
-            <option value="en-GB-HollieNeural">🇬🇧 UK Hollie (British)</option>
           </optgroup>
           <optgroup label="🇯🇵 日本語音声">
             <option value="ja-JP-NanamiNeural">🇯🇵 日本語 七海 (Nanami)</option>
@@ -173,33 +209,27 @@
       </div>
 
       <div class="voice-row">
-        <span class="voice-label" id="ui-timbre-label">🎚️ 角色聲線</span>
+        <span class="voice-label" id="ui-timbre-label">🎚️ Timbre</span>
         <div id="timbre-badge" class="timbre-badge">
-          🐱 元氣貓娘聲線 (FFmpeg +16% 清亮甜美)
+          ✨ Bright Starry Timbre (FFmpeg +16%)
         </div>
       </div>
 
       <div class="voice-row llm-row">
         <label class="llm-check-label" title="Use local Ollama (127.0.0.1:11434) + FFmpeg voice timbre">
           <input type="checkbox" id="check-use-llm" checked>
-          <span id="ui-llm-label">🧠 啟用 Local LLM 口吻潤飾 + FFmpeg 串接</span>
+          <span id="ui-llm-label">🧠 Local LLM Style Rewrite + FFmpeg</span>
         </label>
-        <span id="tts-status-pill" class="tts-status-pill">待機中</span>
+        <span id="tts-status-pill" class="tts-status-pill">Ready</span>
       </div>
     </div>
 
-    <!-- Prompt 回覆內容預覽與手動播報區 -->
-    <textarea id="prompt-reply-box" class="prompt-reply-box" rows="3" placeholder="這裡會自動同步最新的 Prompt 回覆內容，也可以直接貼上任何文字讓她念出來喵～"></textarea>
-
     <div class="prompt-card-actions">
       <button id="btn-read-prompt" class="btn-prompt-primary">
-        <span>▶️</span> <span id="ui-btn-read">讓她念出來</span>
+        <span>▶️</span> <span id="ui-btn-read">Read Aloud</span>
       </button>
       <button id="btn-stop-prompt" class="btn-prompt-secondary">
-        <span>⏹️</span> <span id="ui-btn-stop">停止</span>
-      </button>
-      <button id="btn-fetch-latest" class="btn-prompt-secondary" title="Fetch latest AI reply">
-        <span>🔄</span> <span id="ui-btn-fetch">抓最新回覆</span>
+        <span>⏹️</span> <span id="ui-btn-stop">Stop</span>
       </button>
     </div>
 

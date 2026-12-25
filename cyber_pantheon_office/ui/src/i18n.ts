@@ -12,6 +12,10 @@ export interface Dict {
   brandSubPrefix: string;
   zeroToken: string;
   live: string;
+  demo: string;
+  demoBanner: string;
+  dismiss: string;
+  retrying: string;
   offline: string;
   upd: string;
   off: string;
@@ -32,8 +36,39 @@ export interface Dict {
   decos: Record<'plants' | 'coffee_bar' | 'cat_tree' | 'neon_sign' | 'bookshelves', string>;
   footActive: string;
   footTotal: string;
+  historyShow: string;
+  historyHide: string;
+  nappingStatus: string;
   tokShort: string;
   close: string;
+  back: string;
+  openDeptChat: string;
+  openSubChat: string;
+  openingChat: string;
+  openedChat: string;
+  openedLog: string;
+  copiedLink: string;
+  copyFailed: string;
+  editDept: string;
+  subtitleLabel: string;
+  descriptionLabel: string;
+  customBadge: string;
+  saveBtn: string;
+  cancelBtn: string;
+  resetAutoBtn: string;
+  inspectSubagent: string;
+  subagentDetails: string;
+  parentDept: string;
+  ioCacheLabel: string;
+  deptTokenShareKpi: string;
+  ofDeptPool: string;
+  stepCountLabel: string;
+  subTokenBreakdown: string;
+  deptTokenShare: string;
+  parentLeadTag: string;
+  thisSubTag: string;
+  otherSiblings: string;
+  poolShort: string;
   details: string;
   role: string;
   summary: string;
@@ -83,6 +118,36 @@ export interface Dict {
   minUnit: string;
   hourUnit: string;
   dayUnit: string;
+  sortActive: string;
+  sortAZ: string;
+  sortZA: string;
+  sortLabel: string;
+  range1M: string;
+  range1W: string;
+  range1D: string;
+  range5H: string;
+  last5h: string;
+  last7d: string;
+  last30d: string;
+  updatedInRange: string;
+  activity5h: string;
+  activity7d: string;
+  activity30d: string;
+  analyticsBtn: string;
+  overviewTitle: string;
+  overviewWsCompare: string;
+  overviewDeptCompare: string;
+  overviewRank: string;
+  overviewWorkspace: string;
+  overviewDepts: string;
+  overviewActive: string;
+  overviewSubagents: string;
+  overviewTokens: string;
+  overviewShare: string;
+  overviewSwitchAll: string;
+  overviewTotalTokens: string;
+  overviewTotalWorkspaces: string;
+  overviewNoData: string;
   depts: Record<string, DeptCopy>;
 }
 
@@ -92,6 +157,10 @@ export const I18N: Record<Lang, Dict> = {
     brandSubPrefix: '星界萬神殿像素辦公室',
     zeroToken: '零 Token 即時輪詢',
     live: '連線中',
+    demo: '展示模式',
+    demoBanner: '展示模式 — 尚未偵測到本地 Antigravity 資料庫，啟動 Antigravity 後將自動切換為即時遙測。',
+    dismiss: '關閉提示',
+    retrying: '重連中',
     offline: '離線',
     upd: '更新',
     off: '停止',
@@ -128,8 +197,39 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: '執行中',
     footTotal: '總計',
+    historyShow: '歷史',
+    historyHide: '收合歷史',
+    nappingStatus: '午休中',
     tokShort: 'TOK',
     close: '關閉 ✕',
+    back: '← 返回',
+    openDeptChat: '前往部門對話',
+    openSubChat: '前往子代理對話',
+    openingChat: '開啟中…',
+    openedChat: '已開啟！',
+    openedLog: '已開啟紀錄！',
+    copiedLink: '已複製連結！',
+    copyFailed: '無法複製',
+    editDept: '✎ 編輯',
+    subtitleLabel: '副標題',
+    descriptionLabel: '部門描述',
+    customBadge: '自訂',
+    saveBtn: '儲存',
+    cancelBtn: '取消',
+    resetAutoBtn: '重設為自動',
+    inspectSubagent: '檢視子代理詳細分析',
+    subagentDetails: '子代理資訊',
+    parentDept: '所屬部門',
+    ioCacheLabel: '輸入 / 輸出 / 快取',
+    deptTokenShareKpi: '部門 TOKEN 佔比',
+    ofDeptPool: '佔部門總池',
+    stepCountLabel: '執行步數',
+    subTokenBreakdown: '子代理 TOKEN 組成',
+    deptTokenShare: '部門 TOKEN 佔比對照',
+    parentLeadTag: '部門主對話',
+    thisSubTag: '此子代理',
+    otherSiblings: '其他子代理',
+    poolShort: '總池',
     details: '部門資訊',
     role: '職責',
     summary: '近期摘要',
@@ -179,6 +279,36 @@ export const I18N: Record<Lang, Dict> = {
     minUnit: '分',
     hourUnit: '時',
     dayUnit: '天',
+    sortActive: '活躍優先',
+    sortAZ: 'A-Z',
+    sortZA: 'Z-A',
+    sortLabel: '排序',
+    range1M: '月',
+    range1W: '週',
+    range1D: '日',
+    range5H: '5小時',
+    last5h: '過去 5 小時',
+    last7d: '過去 7 天',
+    last30d: '過去 30 天',
+    updatedInRange: '區間內活躍',
+    activity5h: '5 小時活躍度',
+    activity7d: '7 天活躍度',
+    activity30d: '30 天活躍度',
+    analyticsBtn: '工作區總覽分析',
+    overviewTitle: '工作區比較總覽',
+    overviewWsCompare: '跨工作區比較 · TOKEN 消耗排行',
+    overviewDeptCompare: '工作區內部門比較 · TOKEN 消耗排行',
+    overviewRank: '排行',
+    overviewWorkspace: '工作區',
+    overviewDepts: '部門數',
+    overviewActive: '活躍中',
+    overviewSubagents: '子代理',
+    overviewTokens: 'TOKEN 消耗',
+    overviewShare: '佔比',
+    overviewSwitchAll: '查看全部工作區比較',
+    overviewTotalTokens: '總 TOKEN 消耗',
+    overviewTotalWorkspaces: '工作區數',
+    overviewNoData: '尚無可比較的統計資料',
     depts: {
       orchestrator: {
         name: 'ORCHESTRATOR',
@@ -214,13 +344,19 @@ export const I18N: Record<Lang, Dict> = {
         name: 'TECH SUPPORT',
         sub: '技術基建部',
         zone: '維運機房',
-        role: 'Manager 倉庫、雲端同步、Linux/EffectCraft 維運與 Antigravity 插件',
+        role: 'Manager 倉庫、雲端同步、Linux/EffectCraft 維運與開發工具鏈',
       },
       'chat-handler': {
         name: 'CHAT HANDLER',
         sub: '社群通訊部',
         zone: '公關櫃檯',
         role: '多平台公關發布、社群調度與郵件/對話分流',
+      },
+      'plugin-dev': {
+        name: 'PLUGIN DEV',
+        sub: '插件研發部',
+        zone: '插件工坊',
+        role: 'Antigravity MCP App 插件、桌寵擴充與互動 UI 系統開發',
       },
     },
   },
@@ -229,6 +365,10 @@ export const I18N: Record<Lang, Dict> = {
     brandSubPrefix: 'Pixel Office Simulation',
     zeroToken: 'Zero Token Refresh',
     live: 'LIVE',
+    demo: 'DEMO',
+    demoBanner: 'Demo Mode — No local Antigravity database detected yet. Live telemetry will activate automatically once Antigravity runs.',
+    dismiss: 'Dismiss',
+    retrying: 'RETRY',
     offline: 'OFFLINE',
     upd: 'UPD',
     off: 'OFF',
@@ -265,8 +405,39 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: 'ACTIVE',
     footTotal: 'TOTAL',
+    historyShow: 'HISTORY',
+    historyHide: 'HIDE HISTORY',
+    nappingStatus: 'NAPPING',
     tokShort: 'TOK',
     close: 'CLOSE ✕',
+    back: '← Back',
+    openDeptChat: 'Open Chat',
+    openSubChat: 'Open Subagent Chat',
+    openingChat: 'OPENING…',
+    openedChat: 'OPENED!',
+    openedLog: 'OPENED LOG!',
+    copiedLink: 'COPIED LINK!',
+    copyFailed: 'COPY FAILED',
+    editDept: '✎ Edit',
+    subtitleLabel: 'SUBTITLE',
+    descriptionLabel: 'DESCRIPTION',
+    customBadge: 'CUSTOM',
+    saveBtn: 'Save',
+    cancelBtn: 'Cancel',
+    resetAutoBtn: 'Reset to Auto',
+    inspectSubagent: 'Inspect subagent analytics',
+    subagentDetails: 'SUBAGENT DETAILS',
+    parentDept: 'PARENT DEPT',
+    ioCacheLabel: 'IN / OUT / CACHE',
+    deptTokenShareKpi: 'DEPT TOKEN SHARE',
+    ofDeptPool: 'OF DEPT POOL',
+    stepCountLabel: 'STEP COUNT',
+    subTokenBreakdown: 'SUBAGENT TOKEN BREAKDOWN',
+    deptTokenShare: 'DEPARTMENT TOKEN SHARE',
+    parentLeadTag: 'DEPT LEAD',
+    thisSubTag: 'THIS SUB',
+    otherSiblings: 'OTHER SUBS',
+    poolShort: 'POOL',
     details: 'DETAILS',
     role: 'ROLE',
     summary: 'SUMMARY',
@@ -316,6 +487,36 @@ export const I18N: Record<Lang, Dict> = {
     minUnit: 'm',
     hourUnit: 'h',
     dayUnit: 'd',
+    sortActive: 'ACTIVE',
+    sortAZ: 'A-Z',
+    sortZA: 'Z-A',
+    sortLabel: 'Sort',
+    range1M: '1M',
+    range1W: '1W',
+    range1D: '1D',
+    range5H: '5H',
+    last5h: 'LAST 5H',
+    last7d: 'LAST 7D',
+    last30d: 'LAST 30D',
+    updatedInRange: 'UPDATED IN RANGE',
+    activity5h: 'ACTIVITY 5H',
+    activity7d: 'ACTIVITY 7D',
+    activity30d: 'ACTIVITY 30D',
+    analyticsBtn: 'Workspace Analytics Overview',
+    overviewTitle: 'WORKSPACE COMPARISON OVERVIEW',
+    overviewWsCompare: 'CROSS-WORKSPACE COMPARISON · TOKEN RANKING',
+    overviewDeptCompare: 'WORKSPACE DEPARTMENTS · TOKEN RANKING',
+    overviewRank: 'RANK',
+    overviewWorkspace: 'WORKSPACE',
+    overviewDepts: 'DEPTS',
+    overviewActive: 'ACTIVE',
+    overviewSubagents: 'SUBAGENTS',
+    overviewTokens: 'TOKENS',
+    overviewShare: 'SHARE',
+    overviewSwitchAll: 'Compare All Workspaces',
+    overviewTotalTokens: 'TOTAL TOKENS',
+    overviewTotalWorkspaces: 'WORKSPACES',
+    overviewNoData: 'No comparison telemetry yet',
     depts: {
       orchestrator: {
         name: 'ORCHESTRATOR',
@@ -351,13 +552,19 @@ export const I18N: Record<Lang, Dict> = {
         name: 'TECH SUPPORT',
         sub: 'Infra & Ops',
         zone: 'Ops & Infra',
-        role: 'Manager repo, Drive sync, Linux/EffectCraft ops & Antigravity plugins',
+        role: 'Manager repo, Drive sync, Linux/EffectCraft ops & dev tooling',
       },
       'chat-handler': {
         name: 'CHAT HANDLER',
         sub: 'Comms & PR',
         zone: 'Comms Desk',
         role: 'Multi-platform PR, community dispatch & email/chat triage',
+      },
+      'plugin-dev': {
+        name: 'PLUGIN DEV',
+        sub: 'Plugin Engineering',
+        zone: 'Plugin Workshop',
+        role: 'Antigravity MCP App plugins, desktop pets & UI extensions',
       },
     },
   },
@@ -366,6 +573,10 @@ export const I18N: Record<Lang, Dict> = {
     brandSubPrefix: '星界パンテオン・ピクセルオフィス',
     zeroToken: 'ゼロトークン自動更新',
     live: '接続中',
+    demo: 'デモ',
+    demoBanner: 'デモモード — ローカルの Antigravity DB が見つかりません。Antigravity 起動後に自動でリアルタイム計測へ切り替わります。',
+    dismiss: '閉じる',
+    retrying: '再接続',
     offline: 'オフライン',
     upd: '更新',
     off: '停止',
@@ -402,8 +613,39 @@ export const I18N: Record<Lang, Dict> = {
     },
     footActive: '稼働中',
     footTotal: '合計',
+    historyShow: '履歴',
+    historyHide: '履歴を隠す',
+    nappingStatus: 'お昼寝中',
     tokShort: 'TOK',
     close: '閉じる ✕',
+    back: '← 戻る',
+    openDeptChat: 'チャットを開く',
+    openSubChat: 'サブエージェント会話',
+    openingChat: '開いています…',
+    openedChat: '開きました！',
+    openedLog: 'ログを開きました！',
+    copiedLink: 'リンクをコピー！',
+    copyFailed: 'コピー失敗',
+    editDept: '✎ 編集',
+    subtitleLabel: 'サブタイトル',
+    descriptionLabel: '説明',
+    customBadge: 'カスタム',
+    saveBtn: '保存',
+    cancelBtn: 'キャンセル',
+    resetAutoBtn: '自動に戻す',
+    inspectSubagent: 'サブエージェント詳細を表示',
+    subagentDetails: 'サブエージェント詳細',
+    parentDept: '所属部門',
+    ioCacheLabel: '入力 / 出力 / キャッシュ',
+    deptTokenShareKpi: '部門トークン比率',
+    ofDeptPool: '部門合計比',
+    stepCountLabel: 'ステップ数',
+    subTokenBreakdown: 'サブエージェント内訳',
+    deptTokenShare: '部門トークン比較',
+    parentLeadTag: '部門メイン',
+    thisSubTag: '対象',
+    otherSiblings: '他のサブ',
+    poolShort: '合計',
     details: '部門詳細',
     role: '担当領域',
     summary: '直近サマリー',
@@ -453,6 +695,36 @@ export const I18N: Record<Lang, Dict> = {
     minUnit: '分',
     hourUnit: '時間',
     dayUnit: '日',
+    sortActive: '稼働優先',
+    sortAZ: 'A-Z',
+    sortZA: 'Z-A',
+    sortLabel: '並び替え',
+    range1M: '1ヶ月',
+    range1W: '1週間',
+    range1D: '1日',
+    range5H: '5時間',
+    last5h: '直近 5 時間',
+    last7d: '直近 7 日間',
+    last30d: '直近 30 日間',
+    updatedInRange: '期間内に更新',
+    activity5h: '5時間アクティビティ',
+    activity7d: '7日間アクティビティ',
+    activity30d: '30日間アクティビティ',
+    analyticsBtn: 'ワークスペース比較分析',
+    overviewTitle: 'ワークスペース比較オーバービュー',
+    overviewWsCompare: 'ワークスペース横断比較 · トークン消費ランキング',
+    overviewDeptCompare: 'ワークスペース内比較 · トークン消費ランキング',
+    overviewRank: '順位',
+    overviewWorkspace: 'ワークスペース',
+    overviewDepts: '部門数',
+    overviewActive: '稼働中',
+    overviewSubagents: 'サブ代理',
+    overviewTokens: 'トークン消費',
+    overviewShare: '比率',
+    overviewSwitchAll: '全ワークスペース比較へ',
+    overviewTotalTokens: '総トークン消費',
+    overviewTotalWorkspaces: 'ワークスペース数',
+    overviewNoData: '比較可能な統計データがまだありません',
     depts: {
       orchestrator: {
         name: 'ORCHESTRATOR',
@@ -488,7 +760,7 @@ export const I18N: Record<Lang, Dict> = {
         name: 'TECH SUPPORT',
         sub: '技術基盤部',
         zone: 'インフラ運用室',
-        role: 'Managerリポジトリ・Drive同期・Linux/EffectCraft運用・プラグイン開発',
+        role: 'Managerリポジトリ・Drive同期・Linux/EffectCraft運用・開発ツール',
       },
       'chat-handler': {
         name: 'CHAT HANDLER',
@@ -496,7 +768,12 @@ export const I18N: Record<Lang, Dict> = {
         zone: 'コミュニケーションデスク',
         role: 'マルチプラットフォーム広報・コミュニティ対応・メール/チャット整理',
       },
+      'plugin-dev': {
+        name: 'PLUGIN DEV',
+        sub: 'プラグイン開発部',
+        zone: 'プラグイン工房',
+        role: 'Antigravity MCP App プラグイン・デスクトップペット・UI拡張開発',
+      },
     },
   },
 };
-

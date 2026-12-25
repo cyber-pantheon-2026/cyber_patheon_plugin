@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type {
+  ActivityPoint,
   DepartmentInfo,
   OfficeSnapshot,
   SubagentInfo,
@@ -9,12 +10,13 @@ import type {
   WorkspaceInfo,
 } from './types';
 
-export const EXTENSION_VERSION = '2.5.0';
+export const EXTENSION_VERSION = '2.6.0';
 const LIVE_ACTIVITY_WINDOW_MS = 10_000;
 const RECENT_BATCH_WINDOW_MS = 1_800_000; // 30m counts as current work batch
+const HISTORY_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000; // 30 days (1 month) telemetry retention
 const MAX_PRIMARY_DEPTS = 16;
 const MAX_OTHER_DEPTS = 12;
-const MAX_HISTORICAL_SUBAGENTS = 36;
+const MAX_HISTORICAL_SUBAGENTS = 120;
 
 export interface CollectOptions {
   /** Optional override directory containing conversation_summaries.db & brain/. */
@@ -1030,6 +1032,20 @@ async function loadRowsFromSqlite(
 export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
   const nowMs = now.getTime();
   const isoAgo = (sec: number) => new Date(nowMs - sec * 1_000).toISOString();
+  const makeDemoHistory = (seed: number): ActivityPoint[] => {
+    const pts: ActivityPoint[] = [];
+    // Spread activity across 5H, 1D, 1W, and 1M (30 days) for rich multi-range telemetry preview
+    const offsetsH = [0.2, 0.8, 1.5, 2.8, 4.2, 7, 11, 16, 21, 36, 54, 80, 110, 148, 210, 290, 380, 490, 610, 690];
+    offsetsH.forEach((h, i) => {
+      if ((i + seed) % 3 === 0 && i > 5) return;
+      pts.push({
+        t: isoAgo(Math.round(h * 3600)),
+        run: i < 3 && seed < 2,
+        tokens: 8_000 + ((i * 3_700 + seed * 5_100) % 24_000),
+      });
+    });
+    return pts;
+  };
 
   const demoDepts: DepartmentInfo[] = [
     {
@@ -1063,7 +1079,11 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       transcriptPath: null,
       activeSubagents: 4,
       totalSubagents: 6,
+      recent5hSubagents: 6,
       recent24hSubagents: 6,
+      recent7dSubagents: 11,
+      recent30dSubagents: 18,
+      activityHistory: makeDemoHistory(0),
       subagents: [
         {
           id: 'demo-sub-orch-01',
@@ -1217,7 +1237,11 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       transcriptPath: null,
       activeSubagents: 1,
       totalSubagents: 2,
+      recent5hSubagents: 2,
       recent24hSubagents: 2,
+      recent7dSubagents: 5,
+      recent30dSubagents: 12,
+      activityHistory: makeDemoHistory(1),
       subagents: [
         {
           id: 'demo-sub-fe-01',
@@ -1266,10 +1290,10 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       accent: '#34d399',
       role: 'Cross-platform SQLite collector, WASM fallback & telemetry engine (Demo)',
       conversationId: 'demo-conv-backend-0003',
-      projectId: 'demo-workspace',
-      workspaceId: 'Demo Workspace',
-      workspaceName: 'Demo Workspace',
-      inWorkspace: true,
+      projectId: 'cyber-lab',
+      workspaceId: 'Cyber Lab',
+      workspaceName: 'Cyber Lab',
+      inWorkspace: false,
       isCanonical: false,
       runState: 'IDLE',
       rawRunState: 'CASCADE_RUN_STATUS_IDLE',
@@ -1287,7 +1311,11 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       transcriptPath: null,
       activeSubagents: 0,
       totalSubagents: 1,
+      recent5hSubagents: 1,
       recent24hSubagents: 1,
+      recent7dSubagents: 4,
+      recent30dSubagents: 9,
+      activityHistory: makeDemoHistory(2),
       subagents: [
         {
           id: 'demo-sub-be-01',
@@ -1318,10 +1346,10 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       accent: '#a78bfa',
       role: 'Automated test suites, VSIX packaging & cross-platform verification (Demo)',
       conversationId: 'demo-conv-qa-0004',
-      projectId: 'demo-workspace',
-      workspaceId: 'Demo Workspace',
-      workspaceName: 'Demo Workspace',
-      inWorkspace: true,
+      projectId: 'cyber-lab',
+      workspaceId: 'Cyber Lab',
+      workspaceName: 'Cyber Lab',
+      inWorkspace: false,
       isCanonical: false,
       runState: 'IDLE',
       rawRunState: 'CASCADE_RUN_STATUS_IDLE',
@@ -1339,7 +1367,11 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       transcriptPath: null,
       activeSubagents: 0,
       totalSubagents: 1,
+      recent5hSubagents: 1,
       recent24hSubagents: 1,
+      recent7dSubagents: 3,
+      recent30dSubagents: 8,
+      activityHistory: makeDemoHistory(3),
       subagents: [
         {
           id: 'demo-sub-qa-01',
@@ -1375,9 +1407,16 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
       {
         id: 'Demo Workspace',
         name: 'Demo Workspace',
-        count: demoDepts.length,
+        count: 2,
         runningCount: 2,
         isPrimary: true,
+      },
+      {
+        id: 'Cyber Lab',
+        name: 'Cyber Lab',
+        count: 2,
+        runningCount: 0,
+        isPrimary: false,
       },
     ],
     connection: {
@@ -1465,7 +1504,10 @@ export function buildDemoSnapshot(now: Date = new Date()): OfficeSnapshot {
 export async function collectOfficeSnapshot(options: CollectOptions = {}): Promise<OfficeSnapshot> {
   const now = options.now ?? new Date();
   const nowMs = now.getTime();
+  const cutoff5hMs = nowMs - 5 * 60 * 60 * 1_000;
   const cutoff24hMs = nowMs - 24 * 60 * 60 * 1_000;
+  const cutoff7dMs = nowMs - 7 * 24 * 60 * 60 * 1_000;
+  const cutoff30dMs = nowMs - HISTORY_RETENTION_MS;
 
   const resolved = resolveAntigravityPaths(options.dataDir);
   const dbPath = options.dbPath ? path.resolve(expandHome(options.dbPath)) : resolved.dbPath;
@@ -1640,9 +1682,25 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
 
     const children = childrenByParent.get(cid) ?? [];
     let activeCnt = 0;
+    let recent5hCnt = 0;
     let recent24hCnt = 0;
+    let recent7dCnt = 0;
+    let recent30dCnt = 0;
     const cutoffBatchMs = nowMs - RECENT_BATCH_WINDOW_MS;
     const subagentRecords: SubagentInfo[] = [];
+    const activityHistory: ActivityPoint[] = [];
+
+    const deptUpdMs = parseIsoMs(updateTime);
+    if (updateTime && deptUpdMs !== null && deptUpdMs >= cutoff30dMs) {
+      activityHistory.push({
+        t: updateTime,
+        run: runState === 'RUNNING' || runState === 'CANCELLING',
+        tokens: usage?.totalTokens,
+        inputTokens: usage?.inputTokens,
+        outputTokens: usage?.outputTokens,
+        cacheReadTokens: usage?.cacheReadTokens,
+      });
+    }
 
     for (const ch of children) {
       const chId = ch.conversation_id;
@@ -1654,8 +1712,19 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
       if (isActive) {
         activeCnt += 1;
       }
-      if (chUpdMs !== null && chUpdMs >= cutoff24hMs) {
-        recent24hCnt += 1;
+      if (chUpdMs !== null) {
+        if (chUpdMs >= cutoff5hMs) recent5hCnt += 1;
+        if (chUpdMs >= cutoff24hMs) recent24hCnt += 1;
+        if (chUpdMs >= cutoff7dMs) recent7dCnt += 1;
+        if (chUpdMs >= cutoff30dMs) {
+          recent30dCnt += 1;
+          if (chRec.updateTime) {
+            activityHistory.push({
+              t: chRec.updateTime,
+              run: isActive,
+            });
+          }
+        }
       }
       const isCurrentBatch = Boolean(
         isActive ||
@@ -1729,7 +1798,11 @@ export async function collectOfficeSnapshot(options: CollectOptions = {}): Promi
       transcriptPath: getTranscriptPathIfExists(cid, brainDir),
       activeSubagents: activeCnt,
       totalSubagents: children.length,
+      recent5hSubagents: recent5hCnt,
       recent24hSubagents: recent24hCnt,
+      recent7dSubagents: recent7dCnt,
+      recent30dSubagents: recent30dCnt,
+      activityHistory,
       subagents: topSubagents,
     };
 

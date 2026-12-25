@@ -1,8 +1,8 @@
 {
   "name": "cyber-pantheon-pet",
-  "displayName": "Cyber Pantheon Pet — AI Anime Companion (Hajimi / Claude / Dragon)",
-  "description": "Interactive anime AI desktop pet extension for Antigravity IDE & VS Code featuring Hajimi (Gemini Catgirl), Claude-chan, and Dragon-chan (ChatGPT). Includes SidePanel UI, transparent anime sprites, particle effects, EN/ZH/JA UI & voices, and Prompt Reply Voice Reader.",
-  "version": "1.3.1",
+  "displayName": "Cyber Pantheon Pet — AI Pixel Companion (Gemini / Claude / ChatGPT / Grok)",
+  "description": "Interactive 2.5-head-tall Q-chibi pixel art AI desktop pet for Antigravity IDE & VS Code featuring Gemini, Claude, ChatGPT, and Grok with mouse-following eyes, Idle + 4 event pixel animations, Pomodoro Focus/Break timer, per-character event counters, and independent UI & Voice language controls.",
+  "version": "1.4.0",
   "publisher": "cyber-pantheon-2026",
   "license": "MIT",
   "repository": {

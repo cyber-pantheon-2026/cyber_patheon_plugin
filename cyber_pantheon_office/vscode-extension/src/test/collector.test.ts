@@ -550,3 +550,74 @@ test('Zero hardcoded personal conversation IDs, project IDs, or personal file pa
     }
   }
 });
+
+test('30-day telemetry history retention & range counts (5H / 1D / 1W / 1M)', async () => {
+  clearCollectorCaches();
+  const tmp = createTempDir();
+  const dbPath = path.join(tmp, 'conversation_summaries.db');
+  const brainDir = path.join(tmp, 'brain');
+  fs.mkdirSync(brainDir, { recursive: true });
+
+  const now = new Date('2026-12-25T12:00:00.000Z');
+  const agoH = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+
+  await createSqliteDb(dbPath, [
+    {
+      conversation_id: 'dept-hist-0001',
+      title: 'Telemetry Dept',
+      last_modified_time: agoH(1),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+      workspace_uris: '["file:///workspace/Alpha"]',
+    },
+    {
+      conversation_id: 'sub-2h',
+      title: 'Sub 2H',
+      parent_conversation_id: 'dept-hist-0001',
+      last_modified_time: agoH(2),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+    },
+    {
+      conversation_id: 'sub-12h',
+      title: 'Sub 12H',
+      parent_conversation_id: 'dept-hist-0001',
+      last_modified_time: agoH(12),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+    },
+    {
+      conversation_id: 'sub-4d',
+      title: 'Sub 4D',
+      parent_conversation_id: 'dept-hist-0001',
+      last_modified_time: agoH(96),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+    },
+    {
+      conversation_id: 'sub-20d',
+      title: 'Sub 20D',
+      parent_conversation_id: 'dept-hist-0001',
+      last_modified_time: agoH(20 * 24),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+    },
+    {
+      conversation_id: 'sub-40d',
+      title: 'Sub 40D (outside 30d)',
+      parent_conversation_id: 'dept-hist-0001',
+      last_modified_time: agoH(40 * 24),
+      status: 'CASCADE_RUN_STATUS_IDLE',
+    },
+  ]);
+
+  try {
+    const snap = await collectOfficeSnapshot({ dbPath, brainDir, now });
+    assert.equal(snap.departments.length, 1);
+    const d = snap.departments[0];
+    assert.equal(d.recent5hSubagents, 1);
+    assert.equal(d.recent24hSubagents, 2);
+    assert.equal(d.recent7dSubagents, 3);
+    assert.equal(d.recent30dSubagents, 4);
+    assert.ok(Array.isArray(d.activityHistory));
+    // Dept itself (1h) + 4 subagents within 30d = 5 history points (40d excluded)
+    assert.equal(d.activityHistory!.length, 5);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
