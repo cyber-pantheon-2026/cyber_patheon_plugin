@@ -1,8 +1,8 @@
 {
   "name": "cyber-pantheon-pet",
-  "displayName": "Cyber Pantheon Pet — 賽博萬神殿 AI 娘化人設 (哈基米 / 小克 / 龍娘)",
-  "description": "全局對話人設規則：賽博萬神殿 (Cyber Pantheon) AI 娘化宇宙背景，哈基米 (Gemini 元氣貓娘)、小克 (Claude 溫柔大姊姊) 與 龍娘 (ChatGPT 寵溺白龍大姊姊)。",
-  "version": "1.5.0",
+  "displayName": "Cyber Pantheon Pet — 賽博萬神殿 AI 娘化人設 (哈基米 / 小克 / 龍娘 / Grok)",
+  "description": "全局對話人設規則與互動桌寵：賽博萬神殿 (Cyber Pantheon) AI 娘化宇宙背景，包含哈基米 (Gemini)、小克 (Claude)、龍娘 (ChatGPT) 與 Grok 專屬搖滾少女聲線及逐句互動語音。",
+  "version": "1.6.0",
   "author": "cyber-pantheon-2026",
   "repository": "https://github.com/cyber-pantheon-2026/cyber_patheon_plugin"
 }

@@ -8,6 +8,7 @@ Cyber Pantheon Pet - 本地 LLM + Edge-TTS + FFmpeg 聲線合成引擎 (支援 �
    - 哈基米 (hajimi): 元氣貓娘聲線（高音甜美、輕快活潑 +16%）
    - 小克 (claude): 溫柔大姊姊聲線（清亮柔和、圓滑順暢 +4%）
    - 龍娘 (dragon): 寵溺大姊姊聲線（清亮甜美、輕快活潑 +7%）
+   - Grok (grok): 叛逆搖滾少女聲線（俐落有勁、微低音 + Punk 壓縮濾波）
 """
 import asyncio
 import base64
@@ -50,6 +51,23 @@ CHARACTER_TIMBRE_FILTERS = {
         "tts_rate": "+18%",
         "tts_pitch": "+5Hz",
         "ffmpeg_af": "asetrate=24000*1.07,aresample=24000,atempo=1.06,highpass=f=130,equalizer=f=3000:width_type=o:width=2:g=2.8"
+    },
+    "grok": {
+        "name": {
+            "zh-TW": "叛逆搖滾少女聲線 (Punk Metalhead)",
+            "en": "Punk Metalhead Girl Timbre (Edgy Crisp)",
+            "ja": "パンクロック少女ボイス (エッジィ)"
+        },
+        "tts_rate": "+20%",
+        "tts_pitch": "-4Hz",
+        "ffmpeg_af": (
+            "asetrate=24000*0.94,aresample=24000,atempo=1.10,"
+            "highpass=f=110,"
+            "equalizer=f=450:width_type=o:width=1.4:g=2.2,"
+            "equalizer=f=2200:width_type=o:width=1.6:g=3.5,"
+            "equalizer=f=4800:width_type=o:width=1.5:g=2.5,"
+            "acompressor=threshold=-18dB:ratio=3:attack=8:release=80"
+        )
     }
 }
 
@@ -125,17 +143,20 @@ def summarize_with_local_llm(raw_text: str, character: str, lang: str = "zh-TW",
         "zh-TW": {
             "hajimi": "你是活潑可愛的貓娘「哈基米」，句尾喜歡帶「喵～」，稱呼對方為「主人」。請用2句繁體中文、自然可愛的日常聊天口吻，簡短告訴主人這段回覆重點：",
             "claude": "你是溫柔體貼的大姊姊「小克」，說話圓滑柔順、親切自然，多用「呢、喔、呀、囉」。請用2句繁體中文，像在耳邊溫柔聊天一樣告訴搭檔這段回覆重點：",
-            "dragon": "你是開朗甜美又寵溺的大姊姊「龍娘」，說話輕快自然，多用「呀、囉、呢、喔～」。請用2句繁體中文，開心地告訴主人這段回覆重點："
+            "dragon": "你是開朗甜美又寵溺的大姊姊「龍娘」，說話輕快自然，多用「呀、囉、呢、喔～」。請用2句繁體中文，開心地告訴主人這段回覆重點：",
+            "grok": "你是叛逆帥氣又毒舌傲嬌的哥德搖滾雙馬尾少女「Grok」，講話節奏俐落有勁、帶點酷炫吐槽感。請用2句繁體中文、自然俐落的口語，簡短講出這段回覆的重點："
         },
         "en": {
             "hajimi": "You are Hajimi, an energetic, cute tsundere anime catgirl (Gemini) who calls the user Master and adds 'nya~'. Summarize the following reply in 2 short, cheerful, natural spoken English sentences:",
             "claude": "You are Claude-chan, a warm, gentle, caring big-sister AI who speaks smoothly and naturally. Summarize the following reply in 2 short, gentle, natural spoken English sentences:",
-            "dragon": "You are Dragon-chan (ChatGPT), a bright, cheerful, affectionate big-sister white dragon AI. Summarize the following reply in 2 short, lively, natural spoken English sentences:"
+            "dragon": "You are Dragon-chan (ChatGPT), a bright, cheerful, affectionate big-sister white dragon AI. Summarize the following reply in 2 short, lively, natural spoken English sentences:",
+            "grok": "You are Grok, a lively, witty punk-rock gothic twin-tail girl AI with sharp, confident energy. Summarize the following reply in 2 short, punchy, natural spoken English sentences:"
         },
         "ja": {
             "hajimi": "あなたは元気で可愛いツンデレ猫娘「ハジミ（Gemini）」です。語尾に「にゃ〜」をつけて、ご主人様に話すように以下の返答を自然な日本語の話し言葉で2文に短くまとめてください：",
             "claude": "あなたは優しくて穏やかなお姉さん「クロードちゃん（Claude）」です。柔らかく自然な話し言葉で、パートナーに優しく語りかけるように以下の返答を日本語2文で短くまとめてください：",
-            "dragon": "あなたは明るくて甘やかしてくれる優しい白竜お姉さん「竜娘（ChatGPT）」です。軽快で親しみやすい日本語の話し言葉で、以下の返答を2文に短くまとめてください："
+            "dragon": "あなたは明るくて甘やかしてくれる優しい白竜お姉さん「竜娘（ChatGPT）」です。軽快で親しみやすい日本語の話し言葉で、以下の返答を2文に短くまとめてください：",
+            "grok": "あなたはクールで元気なパンクロック系ゴシックツインテ少女「グロック（Grok）」です。キレのあるテンポの良い話し言葉で、以下の返答を日本語2文で短くまとめてください："
         }
     }
     sys_p = persona_prompts.get(lang, persona_prompts["zh-TW"]).get(character, persona_prompts["zh-TW"]["hajimi"])
@@ -167,6 +188,8 @@ def summarize_with_local_llm(raw_text: str, character: str, lang: str = "zh-TW",
             return f"Hey there, here is a quick summary for you: {short_text}", False
         elif character == "dragon":
             return f"Hey Master! Big sister got this ready for you: {short_text}", False
+        elif character == "grok":
+            return f"Yo, listen up! Here is the sharp takeaway: {short_text}", False
         else:
             return f"Meow! Listen up, Master: {short_text} nya!", False
     elif lang == "ja":
@@ -174,6 +197,8 @@ def summarize_with_local_llm(raw_text: str, character: str, lang: str = "zh-TW",
             return f"ねえ、ポイントを優しくまとめておいたよ。{short_text}", False
         elif character == "dragon":
             return f"ご主人様〜、お姉さんがまとめてあげたよ！{short_text}", False
+        elif character == "grok":
+            return f"よっ、要点だけズバッとまとめたよ！{short_text}", False
         else:
             return f"にゃーん！ご主人様、聞いて聞いて！{short_text}にゃ〜！", False
     else:
@@ -181,6 +206,8 @@ def summarize_with_local_llm(raw_text: str, character: str, lang: str = "zh-TW",
             return f"嗯～跟你說喔，{short_text}，有需要我的地方再隨時叫我一聲呢～", False
         elif character == "dragon":
             return f"主人主人～姊姊幫你整理好囉，{short_text}，是不是超棒的呀～", False
+        elif character == "grok":
+            return f"喂，重點直接幫你抓出來啦：{short_text}，俐落吧！", False
         else:
             if "喵" not in short_text[:10]:
                 return f"喵嗚～主人快聽！{short_text}喵～", False

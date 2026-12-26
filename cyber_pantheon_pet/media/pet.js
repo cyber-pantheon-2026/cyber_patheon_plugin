@@ -1,6 +1,6 @@
-// Cyber Pantheon Pet v1.5.0 — High-Craft 128x128 Japanese Q-Chibi Pixel Art Companion
-// Features: 128x128 20-frame baked pixel animations (Idle + Pet/Feed/Play/Poke), Pomodoro Focus/Break timer,
-// per-character independent event counters, separated UI & Voice languages, Auto-Read default OFF.
+// Cyber Pantheon Pet v1.6.0 — High-Craft 128x128 Japanese Q-Chibi Pixel Art Companion
+// Features: 128x128 20-frame baked pixel animations (Idle + Pet/Feed/Play/Poke), dedicated Grok Punk/Metalhead voice,
+// exact-line Joke/Fortune/Cheer voice clips (4 chars x 3 langs), Pomodoro Focus/Break timer, per-character counters.
 (function () {
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
 
@@ -603,13 +603,13 @@
       headBaseY: 12,
       feedIcon: '🫐',
       playIcon: '⚡',
-      audioKey: 'hajimi',
+      audioKey: 'grok',
       i18n: {
         'zh-TW': {
           name: 'Grok',
           shortName: 'Grok',
           badge: '🖤 哥德雙馬尾',
-          timbreDesc: '🖤 俐落毒舌聲線 (FFmpeg +10%)',
+          timbreDesc: '🎸 叛逆搖滾少女聲線 (FFmpeg Punk DSP)',
           onlineStatus: '即時吐槽待命中',
           btnLabels: { pet: '摸摸雙馬尾', feed: '莓果馬卡龍', play: '星芒對決', poke: '戳戳反應' },
           meowLine: '哼，本小姐可不會隨便賣萌，但為了你稍微認真一下倒是可以。',
@@ -655,7 +655,7 @@
           name: 'Grok',
           shortName: 'Grok',
           badge: '🖤 Gothic Twin-Tails',
-          timbreDesc: '🖤 Sharp Witty Timbre (FFmpeg +10%)',
+          timbreDesc: '🎸 Punk Metalhead Girl Timbre (FFmpeg DSP)',
           onlineStatus: 'Sharp & Online',
           btnLabels: { pet: 'Pat Twin-Tails', feed: 'Berry Macaron', play: 'Spark Duel', poke: 'Poke' },
           meowLine: 'Hmph, I do not do cutesy on command—but for you, I will bring my A-game.',
@@ -701,7 +701,7 @@
           name: 'グロック・Grok',
           shortName: 'グロック',
           badge: '🖤 ゴシックツインテ',
-          timbreDesc: '🖤 シャープボイス (FFmpeg +10%)',
+          timbreDesc: '🎸 パンクロック少女ボイス (FFmpeg DSP)',
           onlineStatus: 'キレ味抜群で待機中',
           btnLabels: { pet: 'ツインテなで', feed: 'ベリーマカロン', play: '星光デュエル', poke: 'つつく' },
           meowLine: 'ふふん、気軽にデレたりしないけど、君のためなら本気出してあげるよ。',
@@ -1145,14 +1145,40 @@
   function playCharacterVoiceClip(actionKey) {
     if (!soundEnabled) return;
     const baseAudioChar = CHARACTERS[currentCharKey].audioKey || 'hajimi';
-    const baseKey = actionKey === 'meow' ? 'hajimi_meow' : `${baseAudioChar}_${actionKey}`;
     // Uses independent voiceLang (NOT uiLang)!
     const langPrefix = voiceLang === 'en' ? 'en_' : (voiceLang === 'ja' ? 'ja_' : '');
-    const clipKey = `${langPrefix}${baseKey}`;
     const audioMap = window.__PET_AUDIO__ || {};
-    const audioUri = audioMap[clipKey] || audioMap[baseKey];
+
+    const candidates = actionKey === 'meow'
+      ? [
+          `${langPrefix}${baseAudioChar}_meow`,
+          `${baseAudioChar}_meow`,
+          `${langPrefix}hajimi_meow`,
+          'hajimi_meow'
+        ]
+      : [
+          `${langPrefix}${baseAudioChar}_${actionKey}`,
+          `${baseAudioChar}_${actionKey}`
+        ];
+
+    let matchedKey = null;
+    let audioUri = null;
+    for (const key of candidates) {
+      if (audioMap[key]) {
+        matchedKey = key;
+        audioUri = audioMap[key];
+        break;
+      }
+    }
 
     if (audioUri) {
+      window.__LAST_PLAYED_AUDIO__ = {
+        key: matchedKey,
+        uri: audioUri,
+        char: currentCharKey,
+        action: actionKey,
+        voiceLang
+      };
       try {
         sfxAudioPlayer.pause();
         sfxAudioPlayer.src = audioUri;
@@ -1162,6 +1188,13 @@
         sfxAudioPlayer.play().catch(() => charStageEl.classList.remove('is-speaking'));
       } catch (_) {}
     } else {
+      window.__LAST_PLAYED_AUDIO__ = {
+        key: null,
+        uri: null,
+        char: currentCharKey,
+        action: actionKey,
+        voiceLang
+      };
       playTalkBlip();
     }
   }
@@ -1652,13 +1685,20 @@
       const action = chip.dataset.action;
       const { loc } = getCharData();
       if (action === 'fortune') {
-        playTalkBlip();
-        speak(getRandomDialogue('fortune'));
+        const list = (loc.dialogues && loc.dialogues.fortune) || [];
+        if (list.length > 0) {
+          const idx = Math.floor(Math.random() * list.length);
+          playCharacterVoiceClip(`fortune_${idx}`);
+          speak(list[idx]);
+        } else {
+          playTalkBlip();
+          speak(getRandomDialogue('fortune'));
+        }
       } else if (action === 'joke') {
-        playTalkBlip();
+        playCharacterVoiceClip('joke');
         speak(loc.joke);
       } else if (action === 'cheer') {
-        playCharacterVoiceClip('pet');
+        playCharacterVoiceClip('cheer');
         speak(loc.cheer);
       }
     });
