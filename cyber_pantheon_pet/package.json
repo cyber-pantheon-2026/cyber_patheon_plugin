@@ -1,8 +1,8 @@
 {
   "name": "cyber-pantheon-pet",
   "displayName": "Cyber Pantheon Pet — AI Pixel Companion (Gemini / Claude / ChatGPT / Grok)",
-  "description": "Interactive 2.5-head-tall Q-chibi pixel art AI desktop pet for Antigravity IDE & VS Code featuring Gemini, Claude, ChatGPT, and Grok with mouse-following eyes, Idle + 4 event pixel animations, Pomodoro Focus/Break timer, per-character event counters, and independent UI & Voice language controls.",
-  "version": "1.4.0",
+  "description": "Interactive 128x128 high-craft Japanese Q-chibi pixel art AI desktop pet for Antigravity IDE & VS Code featuring Gemini, Claude, ChatGPT, and Grok with 20-frame pixel animations, Pomodoro Focus/Break timer, per-character event counters, and independent UI & Voice language controls.",
+  "version": "1.5.0",
   "publisher": "cyber-pantheon-2026",
   "license": "MIT",
   "repository": {

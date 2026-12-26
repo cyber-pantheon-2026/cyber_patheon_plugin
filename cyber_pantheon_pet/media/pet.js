@@ -1,5 +1,5 @@
-// Cyber Pantheon Pet v1.4.0 — High-Res 2.5-Head-Tall Q-Chibi Pixel Art Companion
-// Features: Mouse-following pixel eyes, Idle + 4 event animations, Pomodoro Focus/Break timer,
+// Cyber Pantheon Pet v1.5.0 — High-Craft 128x128 Japanese Q-Chibi Pixel Art Companion
+// Features: 128x128 20-frame baked pixel animations (Idle + Pet/Feed/Play/Poke), Pomodoro Focus/Break timer,
 // per-character independent event counters, separated UI & Voice languages, Auto-Read default OFF.
 (function () {
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
@@ -914,27 +914,16 @@
   }
 
   // =========================================================================
-  // 4. High-Res 2.5-Head-Tall Q-Chibi Pixel Art Engine + Mouse-Following Eyes
+  // 4. High-Craft 128x128 Japanese Q-Chibi Pixel Art Engine (20 frames = 5 anims x 4 frames)
   // =========================================================================
-  const FW = 64;
-  const FH = 80;
+  const FW = 128;
+  const FH = 128;
   const ANIM_ROW_INDEX = { idle: 0, pet: 1, feed: 2, play: 3, poke: 4 };
   const ANIM_FPS_MS = { idle: 420, pet: 190, feed: 210, play: 165, poke: 150 };
-  const BOB_TABLES = {
-    idle: [0, -1, 0, 1],
-    pet: [-1, -2, -1, 0],
-    feed: [0, -2, 0, -1],
-    play: [0, -4, -2, -5],
-    poke: [0, -2, 0, -1]
-  };
 
   let currentAnim = 'idle';
   let animFrame = 0;
   let lastFrameAt = performance.now();
-  let eyeDx = 0;
-  let eyeDy = 0;
-  let isBlinking = false;
-  let nextBlinkAt = performance.now() + 2600 + Math.random() * 2400;
 
   const loadedSheets = {};
   for (const key of Object.keys(CHARACTERS)) {
@@ -944,96 +933,14 @@
     loadedSheets[key] = img;
   }
 
-  function updateEyeLookFromPointer(clientX, clientY) {
-    if (!pixelCanvas) return;
-    const rect = pixelCanvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const eyeCenterX = rect.left + rect.width * 0.5;
-    const eyeCenterY = rect.top + rect.height * 0.32;
-    const dx = clientX - eyeCenterX;
-    const dy = clientY - eyeCenterY;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 14) {
-      eyeDx = 0;
-      eyeDy = 0;
-    } else {
-      const nx = dx / dist;
-      const ny = dy / dist;
-      eyeDx = nx > 0.32 ? 1 : (nx < -0.32 ? -1 : 0);
-      eyeDy = ny > 0.36 ? 1 : (ny < -0.36 ? -1 : 0);
-    }
-  }
-
-  window.addEventListener('pointermove', (e) => {
-    updateEyeLookFromPointer(e.clientX, e.clientY);
-  });
-
-  function drawDynamicPixelEyes(ctx, charKey, anim, frame) {
-    if (anim === 'pet') return; // Closed happy ^ ^ eyes baked on sheet
-    if (anim === 'poke' && frame % 2 === 1) return; // Flustered > < eyes baked on sheet
-
-    const base = CHARACTERS[charKey] || CHARACTERS.hajimi;
-    const bob = (BOB_TABLES[anim] || BOB_TABLES.idle)[frame] || 0;
-    const headY = base.headBaseY + bob;
-    const ey = headY + 13;
-    const cx = 32;
-
-    if (anim === 'idle' && isBlinking) {
-      ctx.fillStyle = '#22182b';
-      for (const side of [-1, 1]) {
-        const ex = cx + side * 6;
-        ctx.fillRect(ex - 3, ey, 7, 1);
-        ctx.fillRect(ex - 2, ey + 1, 5, 1);
-      }
-      return;
-    }
-
-    const [leftIris, rightIris] = base.eyeColors;
-    const ox = eyeDx;
-    const oy = eyeDy;
-
-    const eyes = [
-      { ex: cx - 6, color: leftIris },
-      { ex: cx + 6, color: rightIris }
-    ];
-
-    for (const { ex, color } of eyes) {
-      // Clamp iris inside 7x7 sclera box (ex-3..ex+3, ey-2..ey+3)
-      const ix = ex - 2 + ox;
-      const iy = ey - 1 + oy;
-      // Outer iris (4x4)
-      ctx.fillStyle = color;
-      ctx.fillRect(ix, iy, 4, 4);
-      // Pupil (2x2 centered inside iris)
-      ctx.fillStyle = '#1b1126';
-      ctx.fillRect(ix + 1, iy + 1, 2, 2);
-      // Crisp anime specular catchlight
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(ix + (ox < 0 ? 0 : 1), iy, 1, 1);
-      if (anim === 'play' || anim === 'feed') {
-        ctx.fillRect(ix + 2, iy + 2, 1, 1);
-      }
-    }
-  }
-
+  // Legacy drawDynamicPixelEyes disabled in v1.5.0: new 128x128 sheets bake
+  // expressive gradient eyes, natural blinks, and ^ ^ / > < reaction frames directly.
   function renderPixelCharacter(now) {
     if (pixelCtx && pixelCanvas) {
       const interval = ANIM_FPS_MS[currentAnim] || 380;
       if (now - lastFrameAt >= interval) {
         animFrame = (animFrame + 1) % 4;
         lastFrameAt = now;
-      }
-
-      if (currentAnim === 'idle') {
-        if (!isBlinking && now >= nextBlinkAt) {
-          isBlinking = true;
-          nextBlinkAt = now + 130;
-        } else if (isBlinking && now >= nextBlinkAt) {
-          isBlinking = false;
-          nextBlinkAt = now + 2600 + Math.random() * 2600;
-        }
-      } else {
-        isBlinking = false;
       }
 
       pixelCtx.clearRect(0, 0, FW, FH);
@@ -1044,7 +951,6 @@
         const animIdx = ANIM_ROW_INDEX[currentAnim] ?? 0;
         const frameIndex = animIdx * 4 + animFrame;
         pixelCtx.drawImage(sheet, frameIndex * FW, 0, FW, FH, 0, 0, FW, FH);
-        drawDynamicPixelEyes(pixelCtx, currentCharKey, currentAnim, animFrame);
       }
     }
     requestAnimationFrame(renderPixelCharacter);
